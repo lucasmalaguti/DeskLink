@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Both Macs need the same one.
 
+## Unreleased
+
+- Permissions stay after an update. From 0.8.0, macOS asks for them one last time.
+
 ## 0.8.0 — 2027-01-01
 
 First public version.

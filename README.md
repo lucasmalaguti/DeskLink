@@ -99,7 +99,9 @@ Without TetherCam, DeskLink uses the OBS virtual camera, which WhatsApp does not
 <details>
 <summary><b>Update</b></summary>
 
-Quit DeskLink on both Macs before replacing it. Public packages carry no certificate, so macOS treats each version as a new app: if a permission looks allowed but DeskLink still asks for it, remove DeskLink from that list in Privacy & Security and add it again. If macOS asks for access to the Keychain, choose **Always Allow**.
+Quit DeskLink on both Macs before replacing it. Its permissions stay. If macOS asks for access to the Keychain, where DeskLink keeps the pairing, enter your Mac's password and choose **Always Allow**.
+
+From 0.8.0, macOS asks for the permissions one last time, because that version had no certificate. If one looks allowed but DeskLink still asks for it, remove DeskLink from that list in Privacy & Security and add it again.
 
 </details>
 
