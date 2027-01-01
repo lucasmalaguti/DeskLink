@@ -6,6 +6,8 @@
 # The companion needs Remote Login turned on and this Mac's SSH key authorized.
 # DESKLINK_ROUTE=ADDRESS reaches the same companion through another network. The key
 # expected is still the one of USER@ADDRESS, so another computer is refused.
+# DESKLINK_NEW_SIGNATURE=1 accepts a package with another certificate. macOS then asks for
+# the permissions again, on both Macs.
 # No password is requested or stored here.
 set -euo pipefail
 here="${0:A:h}"
@@ -30,7 +32,7 @@ if [[ "$where" != main ]]; then
   scp -q $ssh_options "$package" "$companion:$folder/package.zip"
   scp -q $ssh_options "$here/install-local.sh" "$companion:$folder/install-local.sh"
 fi
-on_companion() { print "— Companion —"; remote "zsh $folder/install-local.sh $*"; }
+on_companion() { print "— Companion —"; remote "DESKLINK_NEW_SIGNATURE='${DESKLINK_NEW_SIGNATURE:+1}' zsh $folder/install-local.sh $*"; }
 on_main() { print "— Main Mac —"; zsh "$here/install-local.sh" "$@"; }
 
 case "$where" in

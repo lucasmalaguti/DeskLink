@@ -24,6 +24,16 @@
         A10000000000000000000002 = {isa = PBXBuildFile; fileRef = A20000000000000000000002; };
         A10000000000000000000003 = {isa = PBXBuildFile; fileRef = A20000000000000000000003; };
         A10000000000000000000014 = {isa = PBXBuildFile; fileRef = A20000000000000000000014; };
+        A10000000000000000000015 = {isa = PBXBuildFile; fileRef = A20000000000000000000015; };
+        A1000000000000000000001F = {isa = PBXBuildFile; fileRef = A2000000000000000000001F; };
+        A10000000000000000000016 = {isa = PBXBuildFile; fileRef = A20000000000000000000016; };
+        A10000000000000000000017 = {isa = PBXBuildFile; fileRef = A20000000000000000000017; };
+        A10000000000000000000018 = {isa = PBXBuildFile; fileRef = A20000000000000000000018; };
+        A10000000000000000000019 = {isa = PBXBuildFile; fileRef = A20000000000000000000019; };
+        A1000000000000000000001A = {isa = PBXBuildFile; fileRef = A2000000000000000000001A; };
+        A1000000000000000000001B = {isa = PBXBuildFile; fileRef = A2000000000000000000001B; };
+        A1000000000000000000001C = {isa = PBXBuildFile; fileRef = A2000000000000000000001C; };
+        A1000000000000000000001D = {isa = PBXBuildFile; fileRef = A2000000000000000000001D; };
         A10000000000000000000013 = {isa = PBXBuildFile; fileRef = A20000000000000000000013; };
         A10000000000000000000004 = {isa = PBXBuildFile; fileRef = A20000000000000000000004; };
         A10000000000000000000005 = {isa = PBXBuildFile; fileRef = A20000000000000000000005; };
@@ -86,6 +96,17 @@
         A20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support/SessionPower.swift; sourceTree = "<group>"; };
         A20000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Networking/WakeOnLAN.swift; sourceTree = "<group>"; };
         A20000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Networking/Pairing.swift; sourceTree = "<group>"; };
+        A20000000000000000000015 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Update/UpdateModels.swift; sourceTree = "<group>"; };
+        A2000000000000000000001F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Update/GenuineProcess.swift; sourceTree = "<group>"; };
+        A20000000000000000000016 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Update/UpdateSource.swift; sourceTree = "<group>"; };
+        A20000000000000000000017 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Update/UpdatePackage.swift; sourceTree = "<group>"; };
+        A20000000000000000000018 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Update/KernelMessage.c; sourceTree = "<group>"; };
+        A20000000000000000000019 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Update/KeyHandover.swift; sourceTree = "<group>"; };
+        A2000000000000000000001A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Update/UpdateInstaller.swift; sourceTree = "<group>"; };
+        A2000000000000000000001B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Update/UpdateHelper.swift; sourceTree = "<group>"; };
+        A2000000000000000000001C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Update/Updater.swift; sourceTree = "<group>"; };
+        A2000000000000000000001D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/UpdateView.swift; sourceTree = "<group>"; };
+        A2000000000000000000001E = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Update/KernelMessage.h; sourceTree = "<group>"; };
         A20000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Networking/CPace.swift; sourceTree = "<group>"; };
         A20000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Input/PointerBounds.swift; sourceTree = "<group>"; };
         A20000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/DeskLinkMenu.swift; sourceTree = "<group>"; };
@@ -163,6 +184,17 @@
                 A20000000000000000000002,
                 A20000000000000000000003,
                 A20000000000000000000014,
+                A20000000000000000000015,
+                A2000000000000000000001F,
+                A20000000000000000000016,
+                A20000000000000000000017,
+                A20000000000000000000018,
+                A20000000000000000000019,
+                A2000000000000000000001A,
+                A2000000000000000000001B,
+                A2000000000000000000001C,
+                A2000000000000000000001D,
+                A2000000000000000000001E,
                 A20000000000000000000013,
                 A20000000000000000000004,
                 A20000000000000000000005,
@@ -361,6 +393,16 @@
                 A10000000000000000000002,
                 A10000000000000000000003,
                 A10000000000000000000014,
+                A10000000000000000000015,
+                A1000000000000000000001F,
+                A10000000000000000000016,
+                A10000000000000000000017,
+                A10000000000000000000018,
+                A10000000000000000000019,
+                A1000000000000000000001A,
+                A1000000000000000000001B,
+                A1000000000000000000001C,
+                A1000000000000000000001D,
                 A10000000000000000000013,
                 A10000000000000000000004,
                 A10000000000000000000005,
@@ -549,7 +591,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DeskLink/DeskLink.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 44;
+				CURRENT_PROJECT_VERSION = 45;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -560,7 +602,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 0.8.1;
+				MARKETING_VERSION = 0.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.desklink.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -575,7 +617,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DeskLink/DeskLink.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 44;
+				CURRENT_PROJECT_VERSION = 45;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -586,7 +628,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 0.8.1;
+				MARKETING_VERSION = 0.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.desklink.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

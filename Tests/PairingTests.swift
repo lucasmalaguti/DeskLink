@@ -101,4 +101,7 @@ func runPairingTests() {
     } catch { check(error is CPace.InvalidShare, "A companion's own proof, sent back to it, proves nothing") }
     check((try? JSONDecoder.deskLink.decode(Pairing.Start.self, from: JSONEncoder.deskLink.encode(companion.start)))?.share == companion.start.share,
           "Messages survive the network's encoding")
+    // Refused before Keychain is touched, which these tests never do.
+    check([["another": Data(count: 32)], ["receiver": Data(count: 31)], ["client.x": Data()]].allSatisfy { !PairingStore.keep($0) },
+          "An update can hand over only pairing keys")
 }

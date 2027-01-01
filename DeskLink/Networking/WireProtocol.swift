@@ -35,6 +35,8 @@ enum WireKind: UInt8 {
     case pairingConfirmation = 29
     case pairingResult = 30
     case pairingRefused = 31
+    // Only to a Mac which announced its version. See Updater.
+    case update = 32
 }
 
 struct HelloMessage: Codable {
@@ -53,6 +55,8 @@ struct HelloMessage: Codable {
     /// Wi-Fi in place of the saved cable. A main Mac which is still waking answers "wait",
     /// because its cable is only listed again once it is up.
     var insteadOfCable: Bool? = nil
+    /// From versions which can be updated together with the other Mac.
+    var appVersion: String? = nil
 }
 
 struct HelloAcknowledgement: Codable {
@@ -68,6 +72,7 @@ struct HelloAcknowledgement: Codable {
     var waking: Bool? = nil
     var videoReceipts: Bool? = nil
     var camera: Bool? = nil
+    var appVersion: String? = nil
 }
 
 enum RemotePowerState: String, Codable {

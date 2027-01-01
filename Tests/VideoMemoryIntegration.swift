@@ -25,6 +25,8 @@ enum AppConstants { static let maximumFrameSize = 16 * 1_024 * 1_024 }
     static var peak = 0.0
     static var lastRendererFPS = 0.0
     static var ending = false
+    /// Forty seconds after warming up: the same leak per second which two minutes and 64 MiB allowed.
+    static let duration = 60.0, growth = 25.0
     static let source = DispatchQueue(label: "desklink.test.synthetic-video", autoreleaseFrequency: .workItem)
 
     static func main() throws {
@@ -70,7 +72,7 @@ enum AppConstants { static let maximumFrameSize = 16 * 1_024 * 1_024 }
         tick.resume()
         sampler = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in sample() }
         // Only the actual frames rendered, not the source timer, count for success.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { sample(final: true) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { sample(final: true) }
     }
 
     static func prepareVideo() throws {
@@ -114,11 +116,11 @@ enum AppConstants { static let maximumFrameSize = 16 * 1_024 * 1_024 }
         print(String(format: "Video %@: elapsed=%.0f s; footprint=%.2f MiB; enqueued=%d",
                      format, seconds, memory, controller?.resourceTestEnqueuedFrames ?? 0))
         fflush(stdout)
-        if memory > 512 || (warmed != nil && peak - warmed! > 64) {
+        if memory > 512 || (warmed != nil && peak - warmed! > growth) {
             finish(error: "Renderer memory exceeded safe growth limit"); return
         }
         if final {
-            guard let count = controller?.resourceTestEnqueuedFrames, count >= 6000 else {
+            guard let count = controller?.resourceTestEnqueuedFrames, count >= 3000 else {
                 finish(error: "Too few frames reached the actual video layer"); return
             }
             if #available(macOS 14.4, *), lastRendererFPS < 30 {
@@ -142,7 +144,7 @@ enum AppConstants { static let maximumFrameSize = 16 * 1_024 * 1_024 }
             print(String(format: "After stop: %.2f MiB", memory))
             if let error { print("FAIL: \(error)"); exit(1) }
             guard weakController == nil else { print("FAIL: VideoDisplayController retained after stop"); exit(1) }
-            print("PASS: Two minutes of production \(format) presentation stay within a 64-MiB post-warmup growth ceiling")
+            print("PASS: A minute of production \(format) presentation stays within a \(Int(growth))-MiB post-warmup growth ceiling")
             print("PASS: VideoDisplayController is released after stop, including metrics timers and callback state")
             // Framework caches need not return to the pre-video baseline.
             print("PASS: Synthetic source and video presentation stop without touching input or the physical display mode")

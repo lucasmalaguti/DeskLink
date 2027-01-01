@@ -15,6 +15,7 @@ struct ContentView: View {
                 .padding(.vertical, 10)
                 .background(.orange.opacity(0.1))
             }
+            UpdateBanner(updater: model.updater, isSettling: model.isSettling, hasSession: model.client.status == .active || model.receiver.status == .active)
             switch role {
             case .main: ReceiverView(model: model)
             case .companion: ClientView(model: model)

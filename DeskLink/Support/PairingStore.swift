@@ -9,7 +9,8 @@ enum PairingStore {
         UserDefaults.standard.set(value, forKey: "clientIdentity")
         return value
     }
-    private static let service = "com.desklink.pairing.v1"
+    /// Another one in the tests, which never touch the real item.
+    static var service = "com.desklink.pairing.v1"
     static var receiverID: String {
         if let value = UserDefaults.standard.string(forKey: "receiverIdentity") { return value }
         let value = UUID().uuidString
@@ -17,13 +18,29 @@ enum PairingStore {
         return value
     }
 
+    /// May ask the user, when another version of DeskLink saved it. Once they say yes, it is
+    /// saved again by this version, so that "Allow" is enough and nothing asks any more.
     static func read(_ account: String) -> Data? {
+        let (silent, data) = silently { find(account) }
+        guard silent != errSecSuccess, silent != errSecItemNotFound else { return data }
+        let (status, allowed) = find(account)
+        if status == errSecSuccess, let allowed { save(allowed, account: account) }
+        return allowed
+    }
+
+    private static func silently<T>(_ work: () -> T) -> T {
+        let before = KeychainMayAsk(false)
+        defer { _ = KeychainMayAsk(before) }
+        return work()
+    }
+
+    private static func find(_ account: String) -> (OSStatus, Data?) {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service, kSecAttrAccount as String: account,
             kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
-        return result as? Data
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        return (status, status == errSecSuccess ? result as? Data : nil)
     }
 
     @discardableResult static func save(_ data: Data, account: String) -> Bool {
@@ -52,6 +69,29 @@ enum PairingStore {
                 "The pairing couldn't be saved in Keychain. Unlock your keychain and try again."])
         }
         return Data(bytes)
+    }
+
+    /// What can be read without asking the user, for the next version: see KeyHandover.
+    /// Nil if that leaves out the key of a main Mac. Its next version would stop at a
+    /// password, perhaps with no keyboard to type it. A companion can simply be asked.
+    static func allKeys(isMainMac: Bool) -> [String: Data]? {
+        let known = UserDefaults.standard.dictionaryRepresentation().filter { $0.key.hasPrefix("pairedAlias.") }
+        let accounts = Set(known.values.compactMap { $0 as? String }.map { "client.\($0)" } + ["receiver"])
+        var keys: [String: Data] = [:]
+        for account in accounts {
+            let (status, key) = silently { find(account) }
+            if let key, key.count == 32 { keys[account] = key }
+            if account == "receiver", isMainMac, status != errSecSuccess, status != errSecItemNotFound { return nil }
+        }
+        return keys
+    }
+
+    /// Saving a key again makes it readable by this version, and no longer by the one before.
+    static func keep(_ keys: [String: Data]) -> Bool {
+        keys.allSatisfy { account, key in
+            (account == "receiver" || account.hasPrefix("client.")) && key.count == 32
+                && save(key, account: account) && read(account) == key
+        }
     }
 
     static func clientSecret(for alias: String) -> Data? {

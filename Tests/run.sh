@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 test_build="$(mktemp -d /tmp/desklink-tests.XXXXXX)"
-xcrun swiftc -swift-version 5 -module-cache-path "$test_build/modules" \
+xcrun clang -c DeskLink/Update/KernelMessage.c -o "$test_build/message.o"
+xcrun swiftc -swift-version 5 -import-objc-header DeskLink/Update/KernelMessage.h "$test_build/message.o" -lbsm -module-cache-path "$test_build/modules" \
   DeskLink/Input/PointerBounds.swift DeskLink/Input/EventInjector.swift \
   DeskLink/Input/RemoteScrollEvent.swift DeskLink/Input/LocalPointer.swift \
   DeskLink/Support/MacRole.swift \

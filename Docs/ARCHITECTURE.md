@@ -16,13 +16,14 @@ One app runs on both Macs, in one of two roles (`MacRole`):
 | `DeskLink/Video` | Virtual display, capture, encoding, presentation |
 | `DeskLink/Audio`, `AudioDriver` | Microphone capture and transport; the virtual device |
 | `DeskLink/Camera` | Camera capture, transport, and delivery to a virtual camera |
+| `DeskLink/Update` | Checking for, verifying, and installing new versions |
 | `DeskLink/Support` | Settings, pairing, permissions, sleep, log, crash recovery |
 
 ## Connection
 
 - The main Mac listens on TCP port **45831** and announces `_desklink._tcp` with Bonjour. Thunderbolt comes first, then Ethernet, then Wi‑Fi.
 - Each message is a four-byte big-endian length, a one-byte type (`WireKind`), and its content, up to 16 MiB. Input, video, audio, and control share one connection.
-- The protocol version is **6**. Optional fields in `hello` and its acknowledgement announce newer features. Older versions close the connection on an unknown message type, so send new types only when both sides announced them.
+- The protocol version is **7**. Optional fields in `hello` and its acknowledgement announce newer features. Older versions close the connection on an unknown message type, so send new types only when both sides announced them.
 - A ping every 2 s; more than 8 s of silence ends the connection. The companion gives the keyboard back at once and tries again. The main Mac keeps the display for 30 s, so windows stay where they were.
 - Pairing is in `Networking/Pairing.swift` (messages) and `Networking/CPace.swift` (mathematics). What it protects, and its limits, are in [SECURITY.md](../SECURITY.md).
 
@@ -54,6 +55,20 @@ Apps receive a masked hardware address (`02:00:00:00:00:00`) from `getifaddrs`. 
 - The microphone is sent as 48 kHz mono in 20 ms blocks to an audio driver, described in [AudioDriver/README.md](../AudioDriver/README.md).
 - The camera is sent as H.264, at most two images in transit, and handed to a virtual camera from another app (`VirtualCameraModel.known`). A camera extension of our own needs a paid Apple account.
 - Only the companion turns its camera on, and only after the main Mac reports that an app is using it.
+
+## Updates
+
+`Updater` decides, `UpdateInstaller` works in the running version, and `UpdateHelper` is the new version before it is installed.
+
+1. `UpdateSource` asks for `releases/latest` and reads the version from the redirection. It never uses GitHub's API, which limits requests by address.
+2. Each Mac downloads the package and checks that it is newer and carries the project's certificate (`UpdatePackage`). It then starts the new app as a helper, which checks again and copies itself beside the installed app. The file could change in between, so `GenuineProcess` checks the process too, and starts it without the permissions which macOS gives to the children of an app.
+3. In a session, the Mac where the user clicked leads: `prepare` → `ready` → `install` → `installing`. Until `install`, anything that goes wrong leaves both Macs as they were.
+4. The old app quits. The helper checks both apps once more, swaps them in one step (`renamex_np`), opens the new one, and waits for its confirmation. Without it, the helper swaps them back. Meanwhile it holds a lock (`Update.lock`), so a launch by anyone else, such as `FailureGuard`, knows that the previous version is still needed.
+
+- **Keychain.** Without an Apple team, a Keychain item belongs to one exact build: the next version can't read it without the user's password. So the old version gives the keys to the new one (`KeyHandover`), which saves them again. Both ends check each other with the audit token which the kernel adds to Mach messages. If Keychain would ask about the main Mac's own key, the update is refused before anything changes.
+- **A power failure** in the minute between the swap and the confirmation leaves the new version in place, with the previous one in `/Applications/.DeskLink-update.app`. The next normal launch removes it.
+- **Old and new versions meet here.** A version in use today talks to one written years later: `UpdateMessage`, `UpdateOrder`, and the arguments and files in `UpdateHelper` may gain fields, but never lose or change them.
+- An app built from source has another signature, so it only points to the download.
 
 ## Things which are easy to break
 

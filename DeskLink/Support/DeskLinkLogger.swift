@@ -21,10 +21,17 @@ final class DeskLinkLogger {
         return formatter
     }()
 
+    /// The new version, while it takes the place of the open one. See UpdateHelper.
+    static var isHelper = false
+
     private init() {
+        guard !Self.isHelper else { return }
         prepareLogFile()
         info("DeskLink started — version \(Self.appVersion)")
     }
+
+    /// Before a process ends by itself: lines are written by another queue.
+    func flush() { queue.sync {} }
 
     func info(_ message: String) {
         systemLogger.info("\(message, privacy: .public)")

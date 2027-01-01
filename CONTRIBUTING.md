@@ -18,6 +18,7 @@ zsh Tests/run-client-recovery.sh              # the companion, over local TLS
 zsh Tests/run-receiver-power-integration.sh   # the main Mac, over local TLS
 zsh Tests/run-menu-integration.sh             # first launch, menu, shortcuts
 zsh Tests/run-camera.sh                       # camera, with a simulated one
+zsh Tests/run-update.sh                       # updates, with small apps in a temporary folder
 ```
 
 These simulate the keyboard, screen, camera, and sleep, and never touch yours. The other scripts in `Tests` cover one subject each. Two of them, `run-display-integration.sh` and `run-sharp-video.sh`, create a real temporary display, so run them without a session open. Scripts which measure timing may fail when several run at once.

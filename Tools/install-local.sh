@@ -68,7 +68,8 @@ found=("$temp"/new/*.app(N))
 new="$found[1]"
 [[ "$(defaults read "$new/Contents/Info" CFBundleIdentifier 2>/dev/null)" == "$id" ]] || fail "the package is not DeskLink."
 codesign --verify --deep --strict "$new" 2>/dev/null || fail "the signature of the package is not valid."
-if [[ -e "$target" ]]; then
+# DESKLINK_NEW_SIGNATURE=1 changes from one certificate to another, on purpose.
+if [[ -e "$target" && -z "${DESKLINK_NEW_SIGNATURE:-}" ]]; then
   [[ -n "$(requirement "$new")" && "$(requirement "$new")" == "$(requirement "$target")" ]] ||
     fail "the package has another signature; the macOS permissions would be lost. Nothing was changed."
 fi

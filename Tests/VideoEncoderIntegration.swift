@@ -88,7 +88,9 @@ enum VideoEncoderIntegration {
             DisplayRequest(pixelWidth: 2048, pixelHeight: 1330, refreshRate: 120, quality: .quality, sharpWidth: 3024, sharpHeight: 1964),
             VideoHalvesIntegration.request
         ]
-        for request in requests {
+        // Independent parts, which the script runs at the same time.
+        let part = CommandLine.arguments.last.flatMap(Int.init)
+        for (index, request) in requests.enumerated() where part == index % 3 {
             let encoder = try VideoEncoder(request: request, keyFramesOnRequest: true)
             var keyFrames: [UInt64] = []
             let lock = NSLock()
@@ -150,7 +152,8 @@ enum VideoEncoderIntegration {
             lock.unlock()
             print(String(format: "Synthetic throughput: %.1f fps (not screen/network/client FPS)", Double(count) / elapsed))
         }
-        try VideoHalvesIntegration.run()
+        if CommandLine.arguments.last == "halves" { try VideoHalvesIntegration.run() }
+        guard checks > 0 else { fatalError("Unknown part") }
         print("PASS: \(checks) video encoder checks; no screen capture or input injection")
     }
 }

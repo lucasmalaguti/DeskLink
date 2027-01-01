@@ -54,6 +54,8 @@ struct SettingsPage: View {
             }
         }
 
+        UpdateSettings(updater: model.updater)
+
         Section("Notifications") {
             HStack {
                 Note("macOS may hide notifications during a session. To see them, allow notifications while mirroring or sharing the display.")
@@ -77,7 +79,7 @@ struct SettingsPage: View {
                 Text("You'll need the pairing code to connect again.")
             }
             HStack {
-                Text("Version \(DeskLinkLogger.appVersion)").foregroundStyle(.secondary)
+                Text("Logs")
                 Spacer()
                 Button("Show Logs in Finder") { DeskLinkLogger.revealLogFile() }
             }

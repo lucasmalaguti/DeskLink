@@ -57,6 +57,14 @@ struct DeskLinkMenu: View {
         case nil: Text("DeskLink isn't set up yet")
         }
         Divider()
+        if let offer = model.updater.offer, !model.updater.isBusy {
+            // The window shows the progress, and the reason if it stops.
+            Button(UpdateText.menu(offer, canInstall: model.updater.canInstall)) {
+                model.showMainWindow()
+                model.updater.act(on: offer)
+            }
+            .disabled(model.isSettling)
+        }
         Button("Open DeskLink…") { model.showMainWindow() }
         Button("Quit DeskLink") { NSApp.terminate(nil) }
     }

@@ -25,6 +25,9 @@ final class ClientController: ObservableObject {
     @Published private(set) var pairingMessage = ""
     /// Changes when a code brought its key, even if no session followed: the code is spent.
     @Published private(set) var completedPairings = 0
+    /// Of the connected main Mac, when it can be updated together with this one.
+    private(set) var otherVersion: AppVersion?
+    var onUpdateMessage: ((UpdateMessage) -> Void)?
     @Published private(set) var remotePower: RemotePowerState = .awake { didSet { if remotePower != oldValue { updateCamera() } } }
     @Published private(set) var microphoneEnabled = UserDefaults.standard.bool(forKey: "desklinkMicrophoneEnabled")
     @Published private(set) var microphoneMuted = false
@@ -584,7 +587,8 @@ final class ClientController: ObservableObject {
                     wake: self.wakeRequested ? true : nil,
                     videoReceipts: true,
                     camera: true,
-                    insteadOfCable: cable == nil ? nil : true
+                    insteadOfCable: cable == nil ? nil : true,
+                    appVersion: AppVersion.current?.description
                 )
                 guard let payload = try? JSONEncoder.deskLink.encode(hello) else {
                     self.failConnection("Pairing couldn't start.")
@@ -699,6 +703,13 @@ final class ClientController: ObservableObject {
                 self.updateCamera()
             case .cameraReceived:
                 self.camera.delivered()
+            case .update:
+                if let message = try? JSONDecoder.deskLink.decode(UpdateMessage.self, from: frame.payload) {
+                    DispatchQueue.main.async {
+                        guard self.connection === connection, self.status == .active else { return }
+                        self.onUpdateMessage?(message)
+                    }
+                }
             case .videoConfiguration:
                 self.handleVideoConfiguration(frame.payload)
             case .videoFrame:
@@ -807,6 +818,7 @@ final class ClientController: ObservableObject {
         cancelConnectionTimeout()
         DispatchQueue.main.async {
             guard self.connection === connection else { return }
+            self.otherVersion = acknowledgement.appVersion.flatMap(AppVersion.init)
             if let id = acknowledgement.receiverID, let secret = acknowledgement.trustedSecret {
                 let saved = PairingStore.remember(secret: secret, receiverID: id, alias: self.pairingAlias)
                 if saved, let receiver = self.discovery.receivers.first(where: { $0.pairingIdentity == self.pairingAlias }) {
@@ -894,6 +906,11 @@ final class ClientController: ObservableObject {
         inputPaused = false
         status = .idle
         statusMessage = "Session ended."
+    }
+
+    func send(_ message: UpdateMessage) {
+        guard status == .active, otherVersion != nil, let data = try? JSONEncoder.deskLink.encode(message) else { return }
+        connection?.send(kind: .update, payload: data)
     }
 
     func pauseInput() {

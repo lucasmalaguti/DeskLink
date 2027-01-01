@@ -236,6 +236,9 @@ enum ReceiverPowerIntegration {
         camera.onStatus?(CameraStatus(wanted: true, message: "Test camera"))
         try? await Task.sleep(nanoseconds: 200_000_000)
         check(!kinds.contains(.cameraStatus) && receiver.cameraMessage == "Test camera", "An older companion never receives camera messages")
+        receiver.send(UpdateMessage(step: .prepare, version: "0.9.1"))
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        check(receiver.otherVersion == nil && !kinds.contains(.update), "nor requests to update, which it wouldn't understand")
         check(video.confirmsDelivery == false, "A client which does not confirm frames is never waited for")
         receiver.handleListenerFailure(interrupted)
         check(receiver.isActive && video.stops == 0, "Bonjour failure does not interrupt an authenticated session")
@@ -270,8 +273,18 @@ enum ReceiverPowerIntegration {
         check(video.starts == 9 && VirtualDisplayManager.removed == 1, "Disconnect cancels pending recovery and removes the monitor exactly once")
         video.failuresRemaining = 0
         client.cancel()
-        openRecoveryClient(id: "same-notebook", token: nil, videoReceipts: true, camera: true)
+        openRecoveryClient(id: "same-notebook", token: nil, videoReceipts: true, camera: true, appVersion: "0.9.0")
         await until("Recovery-capable client is authenticated") { lastAck?.accepted == true && receiver.isActive }
+        var asked: [UpdateMessage] = []
+        receiver.onUpdateMessage = { asked.append($0) }
+        let update = UpdateMessage(step: .prepare, version: "0.9.1")
+        check(lastAck?.appVersion == "0.9.0" && receiver.otherVersion == AppVersion("0.9.0"), "Both sides tell their version")
+        receiver.send(update)
+        await until("A request to update reaches the companion") { kinds.contains(.update) }
+        client.send(kind: .update, payload: Data("{}".utf8))
+        client.send(kind: .update, payload: try! JSONEncoder.deskLink.encode(update))
+        await until("and one of its own reaches the main Mac") { !asked.isEmpty }
+        check(asked == [update], "An unreadable request is ignored")
         let offer = try! JSONEncoder.deskLink.encode(CameraOffer(available: true))
         check(lastAck?.camera == true && !camera.offered, "The main Mac announces the camera and waits for the companion's offer")
         client.send(kind: .cameraOffer, payload: offer)
@@ -308,6 +321,7 @@ enum ReceiverPowerIntegration {
         client.cancel() // Unexpected cable/transport loss, no Goodbye.
         await until("Unexpected loss releases the session for recovery") { receiver.status == .listening }
         check(!camera.offered, "The end of the session closes the camera")
+        check(receiver.otherVersion == nil, "and forgets the version of the other Mac")
         check(VirtualDisplayManager.removed == removed, "Short network loss retains the virtual monitor")
         openRecoveryClient(id: "different-notebook", token: token)
         await until("A different client cannot use the reserved session") { lastAck?.accepted == false }
@@ -542,6 +556,11 @@ enum ReceiverPowerIntegration {
         let typist = await stranger("Input without a session", {
             $0.peer.send(kind: .pointerMove, payload: PointerMoveMessage(eventType: 5, deltaX: 1, deltaY: 1, flags: 0, button: 0).encoded) })
         check(typist.kinds == [.error] && EventInjector.injected == 0, "Input is never accepted before a session")
+        var asked = 0
+        receiver.onUpdateMessage = { _ in asked += 1 }
+        let updater = await stranger("Update without a session", {
+            $0.peer.send(kind: .update, payload: try! JSONEncoder.deskLink.encode(UpdateMessage(step: .prepare, version: "9.9.9"))) })
+        check(updater.kinds == [.error] && asked == 0, "Nobody outside a session can ask for an update")
         // Valid, and answered if it were small.
         let padded = HelloMessage(protocolVersion: AppConstants.protocolVersion, deviceName: String(repeating: "x", count: 20_000), displayRequest: hello.displayRequest)
         let large = await stranger("Large message", { $0.peer.send(kind: .hello, payload: try! JSONEncoder.deskLink.encode(padded)) })
@@ -588,7 +607,7 @@ enum ReceiverPowerIntegration {
     }
 
     @MainActor static func openRecoveryClient(id: String, token: String?, wake: Bool? = nil, secret: Data? = PairingStore.secret,
-                                              videoReceipts: Bool? = nil, sharp: Bool = false, camera: Bool? = nil, insteadOfCable: Bool? = nil) {
+                                              videoReceipts: Bool? = nil, sharp: Bool = false, camera: Bool? = nil, insteadOfCable: Bool? = nil, appVersion: String? = nil) {
         lastAck = nil; kinds = []
         let peer = PeerConnection(endpoint: .hostPort(host: "127.0.0.1", port: AppConstants.defaultPort),
             parameters: NetworkSupport.tcpParameters(keys: [("trusted", PairingStore.secret)]), callbackQueue: .main)
@@ -598,7 +617,7 @@ enum ReceiverPowerIntegration {
                 let hello = HelloMessage(protocolVersion: AppConstants.protocolVersion, deviceName: "Recovery test",
                     displayRequest: DisplayRequest(pixelWidth: 2048, pixelHeight: 1280, refreshRate: 60, quality: .quality,
                                                    sharpWidth: sharp ? 3024 : nil, sharpHeight: sharp ? 1890 : nil),
-                    trustedSecret: secret, clientID: id, resumeToken: token, wake: wake, videoReceipts: videoReceipts, camera: camera, insteadOfCable: insteadOfCable)
+                    trustedSecret: secret, clientID: id, resumeToken: token, wake: wake, videoReceipts: videoReceipts, camera: camera, insteadOfCable: insteadOfCable, appVersion: appVersion)
                 peer?.send(kind: .hello, payload: try! JSONEncoder.deskLink.encode(hello))
             }
         }

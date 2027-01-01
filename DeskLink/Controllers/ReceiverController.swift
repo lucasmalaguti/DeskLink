@@ -32,6 +32,9 @@ final class ReceiverController: ObservableObject {
     /// Connections which have already had their try.
     private var pairingTries = Set<UUID>()
     @Published private(set) var connectedDevice = ""
+    /// Of the connected companion, when it can be updated together with this Mac.
+    @Published private(set) var otherVersion: AppVersion?
+    var onUpdateMessage: ((UpdateMessage) -> Void)?
     /// Why the other Mac has no image. Empty while all is well.
     @Published private(set) var videoProblem = ""
     /// What apps on this Mac call the microphone. Empty until its component is installed.
@@ -304,6 +307,12 @@ final class ReceiverController: ObservableObject {
         peer.sendAndFinish(kind: .goodbye)
     }
 
+    func send(_ message: UpdateMessage) {
+        guard otherVersion != nil, let id = authenticatedPeerID, let peer = peers[id],
+              let data = try? JSONEncoder.deskLink.encode(message) else { return }
+        peer.send(kind: .update, payload: data)
+    }
+
     func forgetPairings() {
         shutdown()
         PairingStore.forgetClients()
@@ -443,6 +452,8 @@ final class ReceiverController: ObservableObject {
             videoStreamer.frameDelivered()
         case .videoKeyFrameRequest:
             videoStreamer.requestKeyFrame()
+        case .update:
+            if let message = try? JSONDecoder.deskLink.decode(UpdateMessage.self, from: frame.payload) { onUpdateMessage?(message) }
         case .suspendInput:
             microphone.receive(MicrophonePacket(sequence: 0, samples: []).encoded)
             injector.releaseAll()
@@ -628,6 +639,7 @@ final class ReceiverController: ObservableObject {
         let confirmsDelivery = hello.videoReceipts == true
         activeVideo = (displayID, request, confirmsDelivery)
         clientHasCamera = hello.camera == true
+        otherVersion = hello.appVersion.flatMap(AppVersion.init)
         cancelVideoRecovery()
         authenticationTimeouts.removeValue(forKey: peer.id)?.cancel()
         let wakeAddresses = WakeOnLAN.hardwareAddresses()
@@ -639,7 +651,8 @@ final class ReceiverController: ObservableObject {
         let response = HelloAcknowledgement(accepted: true, message: "Paired.",
             receiverID: PairingStore.receiverID, trustedSecret: receiverSecret,
             wakeAddresses: wakeAddresses, resumeToken: activeResumeToken,
-            microphoneSupported: true, videoReceipts: true, camera: true)
+            microphoneSupported: true, videoReceipts: true, camera: true,
+            appVersion: AppVersion.current?.description)
         if let data = try? JSONEncoder.deskLink.encode(response) {
             peer.send(kind: .helloAcknowledgement, payload: data)
             peer.send(kind: .powerState, payload: Data(power.state.rawValue.utf8))
@@ -712,6 +725,7 @@ final class ReceiverController: ObservableObject {
         if reservation == nil { virtualDisplayManager.destroy() }
         stopSamplingResources()
         connectedDevice = ""
+        otherVersion = nil
         videoProblem = ""
         showAvailability()
     }

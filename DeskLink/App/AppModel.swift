@@ -8,6 +8,7 @@ final class AppModel: ObservableObject {
     let client = ClientController()
     let receiver = ReceiverController()
     let loginItem: LoginItem
+    let updater: Updater
     @Published private(set) var shortcutError = ""
     /// Permissions stay tied to the old location until the app is opened again.
     @Published private(set) var appMoved = false
@@ -25,8 +26,9 @@ final class AppModel: ObservableObject {
     private let failureGuard = FailureGuard()
     private var launched = false
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, updater: Updater = UpdateInstaller.forThisApp()) {
         self.defaults = defaults
+        self.updater = updater
         loginItem = LoginItem(defaults: defaults)
         menuBarOnly = defaults.bool(forKey: "desklinkMenuBarOnly")
         MacRole.adoptEarlierChoice(in: defaults)
@@ -39,7 +41,7 @@ final class AppModel: ObservableObject {
                 DeskLinkLogger.shared.warning(message)
             }
         }
-        client.objectWillChange.merge(with: receiver.objectWillChange)
+        client.objectWillChange.merge(with: receiver.objectWillChange, updater.objectWillChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &subscriptions)
@@ -61,6 +63,7 @@ final class AppModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateWakeNotice() }
             .store(in: &subscriptions)
+        connectUpdater()
         receiver.onRunChoice = { [weak self] run in self?.defaults.set(!run, forKey: Self.receiverStoppedKey) }
         receiver.$status
             .receive(on: DispatchQueue.main)
@@ -72,6 +75,33 @@ final class AppModel: ObservableObject {
                 self?.refreshSessionShortcut()
                 self?.updateFailureGuard()
             }
+            .store(in: &subscriptions)
+    }
+
+    /// Connecting, or with the main Mac asleep: what an update would change is not clear yet.
+    var isSettling: Bool { client.isBusy && client.status != .active }
+
+    private func connectUpdater() {
+        updater.link = { [client, receiver] in
+            if client.status == .active, let version = client.otherVersion {
+                return Updater.Link(version: version, isMainMac: true, send: client.send)
+            }
+            if receiver.status == .active, let version = receiver.otherVersion {
+                return Updater.Link(version: version, isMainMac: false, send: receiver.send)
+            }
+            return nil
+        }
+        updater.resumesSession = { [client] in client.isActive }
+        updater.quit = {
+            // macOS doesn't quit an app which is asking something.
+            for window in NSApp.windows { window.attachedSheet.map(window.endSheet) }
+            NSApp.terminate(nil)
+        }
+        client.onUpdateMessage = { [updater] in updater.received($0) }
+        receiver.onUpdateMessage = { [updater] in updater.received($0) }
+        client.$status.map { _ in }.merge(with: receiver.$status.map { _ in })
+            .receive(on: DispatchQueue.main)
+            .sink { [updater] in updater.linkChanged() }
             .store(in: &subscriptions)
     }
 
@@ -114,6 +144,9 @@ final class AppModel: ObservableObject {
         refreshSessionShortcut()
         AppRelocation.current.onChange = { [weak self] in self?.handleRelocation() }
         AppRelocation.current.observe()
+        updater.start()
+        // Open and answering: an update which brought this version is complete.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { UpdateHelper.confirmLaunch() }
         switch role {
         case .main:
             loginItem.enableOnce()
@@ -238,6 +271,7 @@ final class AppModel: ObservableObject {
         failureGuard.stop() // First: from here on, disappearing is what was asked for.
         wakePanel.hide()
         sessionShortcut.stop()
+        updater.stop()
         DeskLinkLogger.shared.info("DeskLink quitting.")
         client.shutdown()
         receiver.shutdown()

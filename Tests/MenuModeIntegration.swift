@@ -26,6 +26,10 @@ final class ClientController: ObservableObject {
     var isInputCaptured = false
     var isActive: Bool { status == .active || status == .sleeping }
     var isBusy: Bool { status == .connecting || isActive }
+    var otherVersion: AppVersion?
+    var onUpdateMessage: ((UpdateMessage) -> Void)?
+    var sent: [UpdateMessage] = []
+    func send(_ message: UpdateMessage) { sent.append(message) }
     func startDiscovery() { discoveryStarted = true }
     func pauseInput() { isInputCaptured = false; inputPaused = true }
     func connectUsingSavedPreferences() {
@@ -42,6 +46,10 @@ final class ReceiverController: ObservableObject {
     var onRunChoice: ((Bool) -> Void)?
     static var failStart = false
     var isActive: Bool { status == .active }
+    var otherVersion: AppVersion?
+    var onUpdateMessage: ((UpdateMessage) -> Void)?
+    var sent: [UpdateMessage] = []
+    func send(_ message: UpdateMessage) { sent.append(message) }
     private(set) var didShutdown = false
     private(set) var startCount = 0
     private(set) var startedByItself = false
@@ -73,8 +81,12 @@ final class AppRelocation {
 
 final class DeskLinkLogger {
     static let shared = DeskLinkLogger()
+    static var isHelper = false
+    static let appVersion = "0.9.0"
     func info(_ text: String) {}
     func warning(_ text: String) {}
+    func error(_ text: String) {}
+    func flush() {}
 }
 
 final class SessionShortcut {
@@ -85,6 +97,12 @@ final class SessionShortcut {
     init() { Self.latest = self }
     func setEnabled(_ value: Bool) { enabled = value }
     func stop() { enabled = false }
+}
+
+/// The tests have no keys, and never touch Keychain.
+enum PairingStore {
+    static func keep(_ keys: [String: Data]) -> Bool { fatalError("Keychain") }
+    static func allKeys(isMainMac: Bool) -> [String: Data]? { fatalError("Keychain") }
 }
 
 struct ContentView: View {
@@ -251,6 +269,7 @@ enum MenuModeIntegration {
               "the companion never starts a receiver nor opens at login by itself")
         checkReceiverLaunch(suite + ".receiver")
         checkFirstLaunch(suite + ".first")
+        checkUpdates(suite + ".updates")
 
         // Relaunch by the installer.
         let resumeSuite = suite + ".resume", resumeDefaults = UserDefaults(suiteName: suite + ".resume")!
@@ -281,6 +300,43 @@ enum MenuModeIntegration {
         videoWindow.close()
         controlWindows.forEach { $0.close() }
         print("PASS: \(checks) menu/shortcut integration checks")
+    }
+
+    /// Who takes part in an update, and what the buttons promise. See UpdateTests for the rest.
+    private static func checkUpdates(_ suite: String) {
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let version = AppVersion("0.9.1")!
+        let updater = Updater(current: AppVersion("0.9.0"), source: UpdateSource(repository: "http://127.0.0.1:1"), work: nil, defaults: defaults)
+        let model = AppModel(defaults: defaults, updater: updater)
+        check(updater.link() == nil && !updater.resumesSession() && updater.offer == nil, "without a session, an update is only about this Mac")
+        model.client.otherVersion = version
+        check(updater.link() == nil, "a session which has not started doesn't count")
+        model.client.status = .sleeping
+        check(updater.link() == nil, "nor one waiting for a sleeping main Mac")
+        model.client.status = .active
+        check(updater.link()?.isMainMac == true && updater.link()?.version == version && updater.resumesSession(), "the companion knows the main Mac, and resumes its session")
+        check(updater.offer == .init(version: version, here: true, there: false), "a newer main Mac is a reason to update")
+        model.client.onUpdateMessage?(.init(step: .prepare, version: "0.9.1"))
+        check(model.client.sent == [.init(step: .failed, version: "0.9.1", problem: .notAllowed)], "messages reach the updater, and its answers leave")
+        model.client.otherVersion = nil
+        check(updater.link() == nil, "an older DeskLink on the other Mac is left alone")
+        model.client.status = .idle
+        model.receiver.otherVersion = AppVersion("0.8.9"); model.receiver.status = .active
+        check(updater.link()?.isMainMac == false && !updater.resumesSession(), "the main Mac knows its companion")
+        check(updater.offer == .init(version: AppVersion("0.9.0")!, here: false, there: true), "and can bring it to the same version")
+        model.receiver.onUpdateMessage?(.init(step: .prepare, version: "0.9.0"))
+        check(model.receiver.sent.last?.problem == .notNewer, "but is never brought back to an older one")
+        let both = Updater.Offer(version: version, here: true, there: true), here = Updater.Offer(version: version, here: true, there: false)
+        let there = Updater.Offer(version: version, here: false, there: true)
+        check([both, here, there].map { UpdateText.button($0, canInstall: true) } == ["Update Both Macs", "Update", "Update the Other Mac"]
+              && [both, here].allSatisfy { UpdateText.button($0, canInstall: false) == "Download" }, "each button says what it changes")
+        check(UpdateText.menu(both, canInstall: true) == "Update Both Macs to 0.9.1…" && UpdateText.menu(both, canInstall: false) == "Download DeskLink 0.9.1…", "and so does the menu")
+        check(Set([UpdateText.Session.none, .withOlderVersion, .ready].map { UpdateText.detail(here, canInstall: true, session: $0) }).count == 3, "what happens to the session is explained")
+        model.client.status = .connecting
+        check(model.isSettling, "an update waits for the connection in progress")
+        model.client.status = .idle
+        model.shutdown()
     }
 
     /// Nothing may run before the user says what this Mac is for.

@@ -175,6 +175,7 @@ final class DeskLinkLogger {
     static var holds = false
     static var announcesReceipts = false
     static var announcesCamera = false
+    static var announcesVersion = false
     static var offers: [Bool] = []
     static var received: [WireKind] = []
     static var checks = 0
@@ -254,7 +255,7 @@ final class DeskLinkLogger {
                     lastToken = UUID().uuidString
                     let reply = HelloAcknowledgement(accepted: true, message: "Test", receiverID: PairingStore.receiverID,
                         trustedSecret: PairingStore.secret, wakeAddresses: hardware, resumeToken: lastToken, microphoneSupported: true,
-                        videoReceipts: announcesReceipts ? true : nil, camera: announcesCamera ? true : nil)
+                        videoReceipts: announcesReceipts ? true : nil, camera: announcesCamera ? true : nil, appVersion: announcesVersion ? "0.9.1" : nil)
                     let accept = {
                         peer.send(kind: .helloAcknowledgement, payload: try! JSONEncoder.deskLink.encode(reply))
                         peer.send(kind: .powerState, payload: Data(RemotePowerState.awake.rawValue.utf8))
@@ -275,15 +276,16 @@ final class DeskLinkLogger {
         listener.start(queue: .main)
         await until("Isolated TLS listener is ready") { listening }
         client = ClientController(wakeWindow: 3, wakeInterval: 0.4, sleepGrace: 1, videoNoticeDelay: 0.6)
-        // Two independent halves, so that the script can run them at the same time.
-        if CommandLine.arguments.contains("wake") {
-            await runWakeChecks(receiver: DiscoveredReceiver(endpoints: [.hostPort(host: "127.0.0.1", port: AppConstants.defaultPort)],
-                                                             interface: nil, pairingIdentity: PairingStore.receiverID))
+        // Independent parts, so that the script can run them at the same time.
+        if let part = CommandLine.arguments.last, part.hasPrefix("wake") {
+            let receiver = DiscoveredReceiver(endpoints: [.hostPort(host: "127.0.0.1", port: AppConstants.defaultPort)],
+                                              interface: nil, pairingIdentity: PairingStore.receiverID)
+            if part == "wake-session" { await runWakeChecks(receiver: receiver) } else { await runIdleWakeChecks(receiver: receiver) }
             print("PASS: \(checks) client wake checks; no packet sent, no physical capture or power change.")
             finish(0)
         }
         if CommandLine.arguments.contains("camera") { await runCameraChecks() }
-        if CommandLine.arguments.contains("route") { await runRouteChecks() }
+        if CommandLine.arguments.last?.hasPrefix("route") == true { await runRouteChecks() }
         if CommandLine.arguments.contains("pairing") { await runPairingChecks() }
         // Custom test AppConstants isolates this from a running DeskLink app.
         ClientPreferences.sharp = true
@@ -551,8 +553,21 @@ final class DeskLinkLogger {
         await connect(); await settle()
         check(hellos.last?.camera == true && offers.isEmpty, "An older main Mac never receives camera messages")
         check(client.cameraMessage.contains("Update DeskLink on the main Mac"), "and the user is told to update it")
+        let update = UpdateMessage(step: .prepare, version: "0.9.1"), request = try! JSONEncoder.deskLink.encode(update)
+        client.send(update); await settle()
+        check(hellos.last?.appVersion == "0.9.0" && client.otherVersion == nil && !received.contains(.update), "nor does it receive requests to update")
         client.disconnect(); client.setCameraEnabled(false)
-        announcesCamera = true
+        announcesCamera = true; announcesVersion = true
+
+        var asked: [UpdateMessage] = []
+        client.onUpdateMessage = { asked.append($0) }
+        await connect()
+        check(client.otherVersion == AppVersion("0.9.1"), "The version of the main Mac is known in the session")
+        client.send(update); host?.send(kind: .update, payload: Data("{}".utf8)); host?.send(kind: .update, payload: request)
+        await until("Requests to update go both ways") { received.contains(.update) && !asked.isEmpty }
+        check(asked == [update], "An unreadable request is ignored")
+        client.disconnect(); client.send(update); host?.send(kind: .update, payload: request); await settle()
+        check(asked.count == 1 && received.filter { $0 == .update }.count == 1, "and nothing is sent or obeyed after the session")
 
         await connect(); ask(true); await settle()
         check(offers.isEmpty && !isOn && !client.cameraInUse, "A main Mac cannot turn on a camera the user did not allow")
@@ -743,7 +758,11 @@ final class DeskLinkLogger {
         try? await Task.sleep(nanoseconds: 1_300_000_000)
         check(hellos.count == count && EventCapture.current?.isRunning == false && VideoDisplayController.notice == nil,
               "A refusal while waking releases input and does not retry")
+    }
 
+    /// Without a session: from the button or the shortcut.
+    @MainActor static func runIdleWakeChecks(receiver: DiscoveredReceiver) async {
+        ClientPreferences.saved = PairingStore.receiverID
         // 4. No session and nothing announced: the saved main Mac is probably asleep.
         ClientPreferences.manual = false
         client.discovery.receivers = []
@@ -768,7 +787,7 @@ final class DeskLinkLogger {
         asleep = true; wakeAfter = .max
         client.connectUsingSavedPreferences()
         client.disconnect()
-        count = hellos.count; let cancelled = WakeOnLAN.packets.count
+        let count = hellos.count, cancelled = WakeOnLAN.packets.count
         try? await Task.sleep(nanoseconds: 1_300_000_000)
         check(client.status == .idle && hellos.count == count && WakeOnLAN.packets.count == cancelled,
               "The shortcut cancels waking and nothing keeps running")
@@ -859,68 +878,72 @@ final class DeskLinkLogger {
         func inUse(_ count: Int) -> Bool { client.status == .active && hellos.count == count }
         func active(_ label: String, seconds: Double = 6) async { await until(label, seconds: seconds) { client.status == .active } }
 
-        // 1. Out of a session.
-        list([wifi, cable], stable: true)
-        client.connectUsingSavedPreferences()
-        await active("With the cable plugged in, the session starts")
-        check(overCable(hellos.last) && !client.usesWiFiInsteadOfCable, "The cable is used even though Wi-Fi is listed first")
-        client.disconnect()
-        let choices = ClientPreferences.choices
-        list([wifi], stable: true)
-        check(client.wifiInsteadOfSavedCable != nil, "The window can offer Wi-Fi while the cable is missing")
-        announcesCamera = true; client.setCameraEnabled(true)
-        client.connectUsingSavedPreferences()
-        await active("Without the cable, the session starts at once over Wi-Fi", seconds: 0.8)
-        check(overWiFi(hellos.last) && client.usesWiFiInsteadOfCable, "It uses the Wi-Fi profile and tells the main Mac")
-        check(client.statusMessage.contains("Wi‑Fi") && ClientPreferences.choices == choices, "The state says so, and the saved choice is still the cable")
-        await until("The dedicated screen says so too") { VideoDisplayController.notice?.contains("Using Wi‑Fi") == true }
-        await until("The notice goes away by itself") { VideoDisplayController.notice == nil }
-        check(client.status == .active, "The session goes on")
-        host?.send(kind: .cameraStatus, payload: try! JSONEncoder.deskLink.encode(CameraStatus(wanted: true, message: "Pronta.")))
-        await until("The camera turns on for an app of the main Mac") { CameraCapture.send != nil }
-        check(CameraCapture.format == CameraFormat(quality: .wifiLight), "It follows the profile in use, not the one saved for the cable")
-        announcesCamera = false; client.setCameraEnabled(false)
-        client.disconnect()
-        list([wifi, cable], stable: true)
-        client.connectUsingSavedPreferences()
-        await active("Plugged in again, the next session starts")
-        check(overCable(hellos.last) && !client.usesWiFiInsteadOfCable && !client.statusMessage.contains("Wi‑Fi"), "The cable has priority again")
+        // Three independent parts, which the script runs at the same time.
+        var token: String?, count = 0, start = 0.0, attempts: [NWConnection] = []
+        func cableIsPulled() async {
+            // 1. Out of a session.
+            list([wifi, cable], stable: true)
+            client.connectUsingSavedPreferences()
+            await active("With the cable plugged in, the session starts")
+            check(overCable(hellos.last) && !client.usesWiFiInsteadOfCable, "The cable is used even though Wi-Fi is listed first")
+            client.disconnect()
+            let choices = ClientPreferences.choices
+            list([wifi], stable: true)
+            check(client.wifiInsteadOfSavedCable != nil, "The window can offer Wi-Fi while the cable is missing")
+            announcesCamera = true; client.setCameraEnabled(true)
+            client.connectUsingSavedPreferences()
+            await active("Without the cable, the session starts at once over Wi-Fi", seconds: 0.8)
+            check(overWiFi(hellos.last) && client.usesWiFiInsteadOfCable, "It uses the Wi-Fi profile and tells the main Mac")
+            check(client.statusMessage.contains("Wi‑Fi") && ClientPreferences.choices == choices, "The state says so, and the saved choice is still the cable")
+            await until("The dedicated screen says so too") { VideoDisplayController.notice?.contains("Using Wi‑Fi") == true }
+            await until("The notice goes away by itself") { VideoDisplayController.notice == nil }
+            check(client.status == .active, "The session goes on")
+            host?.send(kind: .cameraStatus, payload: try! JSONEncoder.deskLink.encode(CameraStatus(wanted: true, message: "Pronta.")))
+            await until("The camera turns on for an app of the main Mac") { CameraCapture.send != nil }
+            check(CameraCapture.format == CameraFormat(quality: .wifiLight), "It follows the profile in use, not the one saved for the cable")
+            announcesCamera = false; client.setCameraEnabled(false)
+            client.disconnect()
+            list([wifi, cable], stable: true)
+            client.connectUsingSavedPreferences()
+            await active("Plugged in again, the next session starts")
+            check(overCable(hellos.last) && !client.usesWiFiInsteadOfCable && !client.statusMessage.contains("Wi‑Fi"), "The cable has priority again")
 
-        // 2. The cable is pulled in the middle of a session.
-        var token = lastToken, count = hellos.count, start = now()
-        list([wifi]); host?.cancel()
-        await until("Pulling the cable releases local input") { client.status == .reconnecting && EventCapture.current?.isRunning == false }
-        await active("The session goes on over Wi-Fi")
-        check(now() - start >= pulled && hellos.count == count + 1, "Only after the cable had time to come back, and without trying its old addresses")
-        check(overWiFi(hellos.last) && hellos.last?.resumeToken == token && hellos.last?.wake == nil, "It continues the same session and wakes nobody")
-        count = hellos.count
-        list([wifi, cable])
-        await move(for: 1.8)
-        check(inUse(count) && client.usesWiFiInsteadOfCable, "Plugging the cable in does not interrupt the hands in use")
-        host?.cancel()
-        await until("If that session drops, the cable is used again") { client.status == .active && hellos.count == count + 1 }
-        check(overCable(hellos.last), "The saved choice was never replaced")
-        count = hellos.count
-        list([wifi]); host?.cancel()
-        await until("A loose plug interrupts the session") { client.status == .reconnecting }
-        await pause(0.5)
-        list([wifi, cable])
-        await until("It comes back within seconds") { client.status == .active }
-        check(overCable(hellos.last) && hellos.count == count + 1, "And the session never leaves the cable")
-        // It is still listed when the attempt begins, and nobody answers there any more.
-        let silent = try! NWListener(using: .tcp)
-        var attempts: [NWConnection] = []
-        silent.newConnectionHandler = { attempts.append($0); $0.start(queue: .main) }
-        silent.start(queue: .main)
-        await until("Silent address is ready") { (silent.port?.rawValue ?? 0) > 0 }
-        list([wifi, DiscoveredReceiver(endpoints: [.hostPort(host: "127.0.0.1", port: silent.port!)], interface: nil,
-                                       pairingIdentity: PairingStore.receiverID, interfaceName: "bridge0")])
-        host?.cancel()
-        await until("The attempt over the cable gets no answer") { !attempts.isEmpty }
-        list([wifi])
-        await active("Its removal ends that attempt early", seconds: 5)
-        check(overWiFi(hellos.last), "Wi-Fi takes over")
-        client.disconnect(); silent.cancel()
+            // 2. The cable is pulled in the middle of a session.
+            token = lastToken; count = hellos.count; start = now()
+            list([wifi]); host?.cancel()
+            await until("Pulling the cable releases local input") { client.status == .reconnecting && EventCapture.current?.isRunning == false }
+            await active("The session goes on over Wi-Fi")
+            check(now() - start >= pulled && hellos.count == count + 1, "Only after the cable had time to come back, and without trying its old addresses")
+            check(overWiFi(hellos.last) && hellos.last?.resumeToken == token && hellos.last?.wake == nil, "It continues the same session and wakes nobody")
+            count = hellos.count
+            list([wifi, cable])
+            await move(for: 1.8)
+            check(inUse(count) && client.usesWiFiInsteadOfCable, "Plugging the cable in does not interrupt the hands in use")
+            host?.cancel()
+            await until("If that session drops, the cable is used again") { client.status == .active && hellos.count == count + 1 }
+            check(overCable(hellos.last), "The saved choice was never replaced")
+            count = hellos.count
+            list([wifi]); host?.cancel()
+            await until("A loose plug interrupts the session") { client.status == .reconnecting }
+            await pause(0.5)
+            list([wifi, cable])
+            await until("It comes back within seconds") { client.status == .active }
+            check(overCable(hellos.last) && hellos.count == count + 1, "And the session never leaves the cable")
+            // It is still listed when the attempt begins, and nobody answers there any more.
+            let silent = try! NWListener(using: .tcp)
+            attempts = []
+            silent.newConnectionHandler = { attempts.append($0); $0.start(queue: .main) }
+            silent.start(queue: .main)
+            await until("Silent address is ready") { (silent.port?.rawValue ?? 0) > 0 }
+            list([wifi, DiscoveredReceiver(endpoints: [.hostPort(host: "127.0.0.1", port: silent.port!)], interface: nil,
+                                           pairingIdentity: PairingStore.receiverID, interfaceName: "bridge0")])
+            host?.cancel()
+            await until("The attempt over the cable gets no answer") { !attempts.isEmpty }
+            list([wifi])
+            await active("Its removal ends that attempt early", seconds: 5)
+            check(overWiFi(hellos.last), "Wi-Fi takes over")
+            client.disconnect(); silent.cancel()
+        }
 
         // The cable returns to a session which goes on over Wi-Fi.
         func startOverWiFi(_ label: String) async {
@@ -932,182 +955,193 @@ final class DeskLinkLogger {
             check(overWiFi(hellos.last), "\(label): it is in the place of the cable")
             count = hellos.count; token = lastToken
         }
-        await startOverWiFi("Plugging in")
-        EventCapture.current!.isButtonDown = true
-        gesture(); list([wifi, cable])
-        await pause(1.8)
-        check(inUse(count), "A drag with the hand still is not interrupted")
-        EventCapture.current!.isButtonDown = false
-        let stops = (EventCapture.stops, VideoDisplayController.stops)
-        holds = true; start = now()
-        await until("With the hands still, the main Mac is asked for the session over the cable", seconds: 2) { hellos.count == count + 1 && answer != nil }
-        check(overCable(hellos.last) && hellos.last?.resumeToken == token && hellos.last?.wake == nil, "It is the same session, with the profile of the cable")
-        check(VideoDisplayController.notice?.contains("Cable connected") == true && !client.usesWiFiInsteadOfCable, "The screen says what is happening")
-        received = []; gesture(); await pause(0.2)
-        check(received.isEmpty && EventCapture.current?.isRunning == true && stops == (EventCapture.stops, VideoDisplayController.stops),
-              "What is typed meanwhile reaches neither Mac, and the screen of the companion never shows")
-        holds = false; answer?(); answer = nil
-        await active("The session goes on over the cable")
-        check(client.quality == .quality && !client.statusMessage.contains("Wi‑Fi"), "The state names the cable again")
-        await until("The screen announces the profile in use") { VideoDisplayController.notice?.contains("Back on the cable") == true }
-        received = []; gesture()
-        await until("Input reaches the main Mac again") { received.contains(.pointerMove) }
-        await until("That notice goes away too") { VideoDisplayController.notice == nil }
-        count = hellos.count
-        list([wifi]); host?.cancel()
-        await until("The cable fails again soon after, and Wi-Fi takes over once more") { inUse(count + 1) && overWiFi(hellos.last) }
-        list([wifi, cable])
-        await pause(settling * 6)
-        check(inUse(count + 1), "A cable which keeps failing does not keep interrupting")
-        await until("It is used after staying plugged in for longer") { inUse(count + 2) && overCable(hellos.last) }
-        client.disconnect()
+        func cableReturns() async {
+            await startOverWiFi("Plugging in")
+            EventCapture.current!.isButtonDown = true
+            gesture(); list([wifi, cable])
+            await pause(1.8)
+            check(inUse(count), "A drag with the hand still is not interrupted")
+            EventCapture.current!.isButtonDown = false
+            let stops = (EventCapture.stops, VideoDisplayController.stops)
+            holds = true; start = now()
+            await until("With the hands still, the main Mac is asked for the session over the cable", seconds: 2) { hellos.count == count + 1 && answer != nil }
+            check(overCable(hellos.last) && hellos.last?.resumeToken == token && hellos.last?.wake == nil, "It is the same session, with the profile of the cable")
+            check(VideoDisplayController.notice?.contains("Cable connected") == true && !client.usesWiFiInsteadOfCable, "The screen says what is happening")
+            received = []; gesture(); await pause(0.2)
+            check(received.isEmpty && EventCapture.current?.isRunning == true && stops == (EventCapture.stops, VideoDisplayController.stops),
+                  "What is typed meanwhile reaches neither Mac, and the screen of the companion never shows")
+            holds = false; answer?(); answer = nil
+            await active("The session goes on over the cable")
+            check(client.quality == .quality && !client.statusMessage.contains("Wi‑Fi"), "The state names the cable again")
+            await until("The screen announces the profile in use") { VideoDisplayController.notice?.contains("Back on the cable") == true }
+            received = []; gesture()
+            await until("Input reaches the main Mac again") { received.contains(.pointerMove) }
+            await until("That notice goes away too") { VideoDisplayController.notice == nil }
+            count = hellos.count
+            list([wifi]); host?.cancel()
+            await until("The cable fails again soon after, and Wi-Fi takes over once more") { inUse(count + 1) && overWiFi(hellos.last) }
+            list([wifi, cable])
+            await pause(settling * 6)
+            check(inUse(count + 1), "A cable which keeps failing does not keep interrupting")
+            await until("It is used after staying plugged in for longer") { inUse(count + 2) && overCable(hellos.last) }
+            client.disconnect()
 
-        await startOverWiFi("Listed but silent")
-        attempts = []
-        let mute = try! NWListener(using: .tcp)
-        mute.newConnectionHandler = { attempts.append($0); $0.start(queue: .main) }
-        mute.start(queue: .main)
-        await until("Mute address is ready") { (mute.port?.rawValue ?? 0) > 0 }
-        list([wifi, DiscoveredReceiver(endpoints: [.hostPort(host: "127.0.0.1", port: mute.port!)], interface: nil,
-                                       pairingIdentity: PairingStore.receiverID, interfaceName: "bridge0")])
-        await until("The cable is asked first") { !attempts.isEmpty }
-        await pause(2.3)
-        check(inUse(count) && client.usesWiFiInsteadOfCable, "Without an answer over the cable, the session stays on Wi-Fi")
-        mute.cancel()
-        let stranger = try! NWListener(using: NetworkSupport.tcpParameters(keys: [("trusted", Data(repeating: 0x22, count: 32))]))
-        var visits = 0
-        stranger.newConnectionHandler = { visits += 1; $0.start(queue: .main) }
-        stranger.start(queue: .main)
-        await until("Stranger is ready") { (stranger.port?.rawValue ?? 0) > 0 }
-        client.disconnect()
-        await startOverWiFi("Another Mac on the cable")
-        list([wifi, DiscoveredReceiver(endpoints: [.hostPort(host: "127.0.0.1", port: stranger.port!)], interface: nil,
-                                       pairingIdentity: PairingStore.receiverID, interfaceName: "bridge0")])
-        await until("It is asked") { visits > 0 }
-        await pause(0.5)
-        check(inUse(count) && client.usesWiFiInsteadOfCable, "Without the pairing of this main Mac, the session never goes there")
-        stranger.cancel(); client.disconnect()
+            await startOverWiFi("Listed but silent")
+            attempts = []
+            let mute = try! NWListener(using: .tcp)
+            mute.newConnectionHandler = { attempts.append($0); $0.start(queue: .main) }
+            mute.start(queue: .main)
+            await until("Mute address is ready") { (mute.port?.rawValue ?? 0) > 0 }
+            list([wifi, DiscoveredReceiver(endpoints: [.hostPort(host: "127.0.0.1", port: mute.port!)], interface: nil,
+                                           pairingIdentity: PairingStore.receiverID, interfaceName: "bridge0")])
+            await until("The cable is asked first") { !attempts.isEmpty }
+            await pause(2.3)
+            check(inUse(count) && client.usesWiFiInsteadOfCable, "Without an answer over the cable, the session stays on Wi-Fi")
+            mute.cancel()
+            let stranger = try! NWListener(using: NetworkSupport.tcpParameters(keys: [("trusted", Data(repeating: 0x22, count: 32))]))
+            var visits = 0
+            stranger.newConnectionHandler = { visits += 1; $0.start(queue: .main) }
+            stranger.start(queue: .main)
+            await until("Stranger is ready") { (stranger.port?.rawValue ?? 0) > 0 }
+            client.disconnect()
+            await startOverWiFi("Another Mac on the cable")
+            list([wifi, DiscoveredReceiver(endpoints: [.hostPort(host: "127.0.0.1", port: stranger.port!)], interface: nil,
+                                           pairingIdentity: PairingStore.receiverID, interfaceName: "bridge0")])
+            await until("It is asked") { visits > 0 }
+            await pause(0.5)
+            check(inUse(count) && client.usesWiFiInsteadOfCable, "Without the pairing of this main Mac, the session never goes there")
+            stranger.cancel(); client.disconnect()
 
-        await startOverWiFi("Failing halfway")
-        holds = true; list([wifi, cable])
-        await until("The change begins") { answer != nil }
-        holds = false; answer = nil; host?.cancel()
-        await until("If the cable fails then, local input is released") { client.status == .reconnecting && EventCapture.current?.isRunning == false }
-        await active("And the session recovers as usual")
-        client.disconnect()
+            await startOverWiFi("Failing halfway")
+            holds = true; list([wifi, cable])
+            await until("The change begins") { answer != nil }
+            holds = false; answer = nil; host?.cancel()
+            await until("If the cable fails then, local input is released") { client.status == .reconnecting && EventCapture.current?.isRunning == false }
+            await active("And the session recovers as usual")
+            client.disconnect()
 
-        await startOverWiFi("Pausing halfway")
-        holds = true; list([wifi, cable])
-        await until("The change begins again") { answer != nil }
-        received = []; client.pauseInput()
-        check(EventCapture.current?.isRunning == false && client.inputPaused, "The shortcut releases local input at once")
-        holds = false; answer?(); answer = nil
-        await active("The change ends")
-        await pause(0.2)
-        check(EventCapture.current?.isRunning == false && client.inputPaused && !received.contains(.suspendInput), "Local input stays released")
-        client.disconnect()
+            await startOverWiFi("Pausing halfway")
+            holds = true; list([wifi, cable])
+            await until("The change begins again") { answer != nil }
+            received = []; client.pauseInput()
+            check(EventCapture.current?.isRunning == false && client.inputPaused, "The shortcut releases local input at once")
+            holds = false; answer?(); answer = nil
+            await active("The change ends")
+            await pause(0.2)
+            check(EventCapture.current?.isRunning == false && client.inputPaused && !received.contains(.suspendInput), "Local input stays released")
+            client.disconnect()
 
-        await startOverWiFi("Main Mac with its screens off")
-        host?.send(kind: .powerState, payload: Data(RemotePowerState.displaysAsleep.rawValue.utf8))
-        await until("The client knows") { client.remotePower == .displaysAsleep }
-        list([wifi, cable]); await pause(1)
-        check(hellos.count == count, "A resting main Mac is left alone")
-        host?.send(kind: .powerState, payload: Data(RemotePowerState.awake.rawValue.utf8))
-        await until("Once awake, the session returns to the cable") { inUse(count + 1) && overCable(hellos.last) }
+            await startOverWiFi("Main Mac with its screens off")
+            host?.send(kind: .powerState, payload: Data(RemotePowerState.displaysAsleep.rawValue.utf8))
+            await until("The client knows") { client.remotePower == .displaysAsleep }
+            list([wifi, cable]); await pause(1)
+            check(hellos.count == count, "A resting main Mac is left alone")
+            host?.send(kind: .powerState, payload: Data(RemotePowerState.awake.rawValue.utf8))
+            await until("Once awake, the session returns to the cable") { inUse(count + 1) && overCable(hellos.last) }
 
-        // Pulled, but the connection has not noticed yet.
-        count = hellos.count
-        list([wifi]); await pause(1.5)
-        check(inUse(count), "Missing from the list alone, a cable which answers stays in use")
-        list([wifi, cable], stable: true); client.disconnect()
-        silentHeartbeat = true
-        client.connectUsingSavedPreferences()
-        await active("Cable session is ready to go silent")
-        count = hellos.count; start = now(); list([wifi])
-        await until("Missing and silent, it is given up at once", seconds: 2) { client.status == .reconnecting }
-        silentHeartbeat = false
-        await active("Wi-Fi takes over")
-        check(overWiFi(hellos.last) && now() - start < 4, "In half the time of the heartbeat")
-        client.disconnect()
+            // Pulled, but the connection has not noticed yet.
+            count = hellos.count
+            list([wifi]); await pause(1.5)
+            check(inUse(count), "Missing from the list alone, a cable which answers stays in use")
+            list([wifi, cable], stable: true); client.disconnect()
+            silentHeartbeat = true
+            client.connectUsingSavedPreferences()
+            await active("Cable session is ready to go silent")
+            count = hellos.count; start = now(); list([wifi])
+            await until("Missing and silent, it is given up at once", seconds: 2) { client.status == .reconnecting }
+            silentHeartbeat = false
+            await active("Wi-Fi takes over")
+            check(overWiFi(hellos.last) && now() - start < 4, "In half the time of the heartbeat")
+            client.disconnect()
 
-        // What the window chooses.
-        let before = ClientPreferences.choices
-        list([wifi], stable: true)
-        check(client.isInsteadOfSavedCable(wifi), "Choosing Wi-Fi without the cable is not a new choice of route")
-        client.connect(to: wifi, pairingCode: "", quality: .wifiMinimum)
-        await active("It connects with the profile chosen there")
-        check(hellos.last?.insteadOfCable == true && hellos.last?.displayRequest.quality == .wifiMinimum && client.quality == .wifiMinimum
-              && ClientPreferences.choices == before && ClientPreferences.wifiChoice == .wifiMinimum, "The profile is remembered for Wi-Fi, and the cable is still the saved route")
-        client.disconnect()
-        list([wifi, cable], stable: true)
-        check(!client.isInsteadOfSavedCable(wifi), "With the cable plugged in, choosing Wi-Fi is a choice")
-        client.connect(to: wifi, pairingCode: "", quality: .wifiLight)
-        await active("It is obeyed")
-        count = hellos.count; await pause(1.5)
-        check(inUse(count) && hellos.last?.insteadOfCable == nil && ClientPreferences.choices == before + 1, "And the cable does not take its place")
-        client.disconnect()
-        client = ClientController(wakeWindow: 4, wakeInterval: 0.4, sleepGrace: 0.2, cableGrace: grace)
-
-        // 3. Asleep, the main Mac is listed over Wi-Fi alone even with the cable plugged in.
-        list([wifi], stable: true)
-        asleep = true; wakeHellos = 0; wakeAfter = 2; count = hellos.count
-        client.connectUsingSavedPreferences()
-        await until("The sleeping main Mac is asked over Wi-Fi and answers that it is waking") { wakeHellos == 1 }
-        check(overWiFi(hellos.last), "That request tells the main Mac about the missing cable")
-        await pause(0.5)
-        list([wifi, cable])
-        await active("Its cable comes back as it wakes")
-        check(overCable(hellos.last) && hellos.count == count + 2, "The session starts on the cable, not on Wi-Fi")
-        client.disconnect()
-        list([wifi], stable: true)
-        asleep = true; wakeHellos = 0; wakeAfter = 2; count = hellos.count
-        client.connectUsingSavedPreferences()
-        await until("The main Mac is waking again") { wakeHellos == 1 }
-        start = now()
-        await active("Without a cable, the session starts over Wi-Fi")
-        check(overWiFi(hellos.last) && now() - start >= grace && hellos.count == count + 2, "Once the cable had time to come back")
-
-        // 4. The main Mac sleeps during a session.
-        asleep = true; wakeAfter = .max; wakeHellos = 0
-        await putMainMacToSleep("Over Wi-Fi")
-        await pause(1); wakeAfter = 1; count = hellos.count
-        gesture()
-        await active("A gesture wakes it over Wi-Fi")
-        check(overWiFi(hellos.last) && hellos.count == count + 1, "The old addresses of the cable do not hold up the wake")
-        client.disconnect()
-        list([wifi, cable], stable: true)
-        client.connectUsingSavedPreferences()
-        await active("Cable session is ready for the sleep test")
-        await putMainMacToSleep("Over the cable")
-        list([wifi], stable: true)
-        await pause(1.7); wakeAfter = 1; count = hellos.count
-        gesture()
-        await active("A gesture wakes it over the cable")
-        check(overCable(hellos.last) && hellos.count == count + 1, "Its known addresses answer before the cable is listed again")
-        client.disconnect()
-
-        // 5. What must never happen.
-        asleep = false
-        func refuses(_ label: String, _ receivers: [DiscoveredReceiver]) async {
-            list(receivers, stable: true)
-            // As after reopening the app: no address is left from an earlier session.
-            let fresh = ClientController(wakeWindow: 1.2, wakeInterval: 0.4, cableGrace: 0)
-            fresh.discovery.receivers = receivers
-            let before = hellos.count
-            fresh.connectUsingSavedPreferences()
-            await until("\(label): it gives up") { fresh.status == .error }
-            check(hellos.count == before && fresh.wifiInsteadOfSavedCable == nil, "\(label): nothing is sent")
-            fresh.shutdown()
+            // What the window chooses.
+            let before = ClientPreferences.choices
+            list([wifi], stable: true)
+            check(client.isInsteadOfSavedCable(wifi), "Choosing Wi-Fi without the cable is not a new choice of route")
+            client.connect(to: wifi, pairingCode: "", quality: .wifiMinimum)
+            await active("It connects with the profile chosen there")
+            check(hellos.last?.insteadOfCable == true && hellos.last?.displayRequest.quality == .wifiMinimum && client.quality == .wifiMinimum
+                  && ClientPreferences.choices == before && ClientPreferences.wifiChoice == .wifiMinimum, "The profile is remembered for Wi-Fi, and the cable is still the saved route")
+            client.disconnect()
+            list([wifi, cable], stable: true)
+            check(!client.isInsteadOfSavedCable(wifi), "With the cable plugged in, choosing Wi-Fi is a choice")
+            client.connect(to: wifi, pairingCode: "", quality: .wifiLight)
+            await active("It is obeyed")
+            count = hellos.count; await pause(1.5)
+            check(inUse(count) && hellos.last?.insteadOfCable == nil && ClientPreferences.choices == before + 1, "And the cable does not take its place")
+            client.disconnect()
         }
-        await refuses("Another main Mac on the same Wi-Fi", [DiscoveredReceiver(endpoints: here, interface: nil, pairingIdentity: "another-main-mac",
-                                                                             interfaceName: "en0", isSharedWiFi: true)])
-        await refuses("Any route which is not the shared Wi-Fi", [DiscoveredReceiver(endpoints: here, interface: nil,
-                                                                                     pairingIdentity: PairingStore.receiverID, interfaceName: "awdl0")])
-        ClientPreferences.wifi = false
-        await refuses("Turned off by the user", [wifi])
-        ClientPreferences.wifi = true
-        ClientPreferences.savedInterface = "en0"
-        await refuses("Wi-Fi as the saved choice, with only the cable listed", [cable])
+
+        func mainMacSleeps() async {
+            client = ClientController(wakeWindow: 4, wakeInterval: 0.4, sleepGrace: 0.2, cableGrace: grace)
+
+            // 3. Asleep, the main Mac is listed over Wi-Fi alone even with the cable plugged in.
+            list([wifi], stable: true)
+            asleep = true; wakeHellos = 0; wakeAfter = 2; count = hellos.count
+            client.connectUsingSavedPreferences()
+            await until("The sleeping main Mac is asked over Wi-Fi and answers that it is waking") { wakeHellos == 1 }
+            check(overWiFi(hellos.last), "That request tells the main Mac about the missing cable")
+            await pause(0.5)
+            list([wifi, cable])
+            await active("Its cable comes back as it wakes")
+            check(overCable(hellos.last) && hellos.count == count + 2, "The session starts on the cable, not on Wi-Fi")
+            client.disconnect()
+            list([wifi], stable: true)
+            asleep = true; wakeHellos = 0; wakeAfter = 2; count = hellos.count
+            client.connectUsingSavedPreferences()
+            await until("The main Mac is waking again") { wakeHellos == 1 }
+            start = now()
+            await active("Without a cable, the session starts over Wi-Fi")
+            check(overWiFi(hellos.last) && now() - start >= grace && hellos.count == count + 2, "Once the cable had time to come back")
+
+            // 4. The main Mac sleeps during a session.
+            asleep = true; wakeAfter = .max; wakeHellos = 0
+            await putMainMacToSleep("Over Wi-Fi")
+            await pause(1); wakeAfter = 1; count = hellos.count
+            gesture()
+            await active("A gesture wakes it over Wi-Fi")
+            check(overWiFi(hellos.last) && hellos.count == count + 1, "The old addresses of the cable do not hold up the wake")
+            client.disconnect()
+            list([wifi, cable], stable: true)
+            client.connectUsingSavedPreferences()
+            await active("Cable session is ready for the sleep test")
+            await putMainMacToSleep("Over the cable")
+            list([wifi], stable: true)
+            await pause(1.7); wakeAfter = 1; count = hellos.count
+            gesture()
+            await active("A gesture wakes it over the cable")
+            check(overCable(hellos.last) && hellos.count == count + 1, "Its known addresses answer before the cable is listed again")
+            client.disconnect()
+
+            // 5. What must never happen.
+            asleep = false
+            func refuses(_ label: String, _ receivers: [DiscoveredReceiver]) async {
+                list(receivers, stable: true)
+                // As after reopening the app: no address is left from an earlier session.
+                let fresh = ClientController(wakeWindow: 1.2, wakeInterval: 0.4, cableGrace: 0)
+                fresh.discovery.receivers = receivers
+                let before = hellos.count
+                fresh.connectUsingSavedPreferences()
+                await until("\(label): it gives up") { fresh.status == .error }
+                check(hellos.count == before && fresh.wifiInsteadOfSavedCable == nil, "\(label): nothing is sent")
+                fresh.shutdown()
+            }
+            await refuses("Another main Mac on the same Wi-Fi", [DiscoveredReceiver(endpoints: here, interface: nil, pairingIdentity: "another-main-mac",
+                                                                                 interfaceName: "en0", isSharedWiFi: true)])
+            await refuses("Any route which is not the shared Wi-Fi", [DiscoveredReceiver(endpoints: here, interface: nil,
+                                                                                         pairingIdentity: PairingStore.receiverID, interfaceName: "awdl0")])
+            ClientPreferences.wifi = false
+            await refuses("Turned off by the user", [wifi])
+            ClientPreferences.wifi = true
+            ClientPreferences.savedInterface = "en0"
+            await refuses("Wi-Fi as the saved choice, with only the cable listed", [cable])
+        }
+
+        switch CommandLine.arguments.last {
+        case "route-pulled": await cableIsPulled()
+        case "route-returns": await cableReturns()
+        default: await mainMacSleeps()
+        }
         print("PASS: \(checks) client route checks; no packet sent, no physical capture or power change.")
         finish(0)
     }

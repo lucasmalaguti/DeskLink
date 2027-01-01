@@ -28,6 +28,7 @@ A Mac mini, Mac Studio, or Mac Pro has no screen, keyboard, or camera of its own
 - **Wakes the main Mac** from sleep with a key or click on the laptop.
 - **Cable first, Wi‑Fi when needed.** Unplug the cable and the session continues over Wi‑Fi. Plug it in again and it goes back.
 - **Lives in the menu bar**, with one shortcut to connect and disconnect.
+- **Updates both Macs with one click**, and goes back by itself if the new version doesn't open.
 
 ## Requirements
 
@@ -42,7 +43,7 @@ A Mac mini, Mac Studio, or Mac Pro has no screen, keyboard, or camera of its own
 3. Open DeskLink. macOS says it can't verify the app, because DeskLink is not notarized by Apple. Choose **Done**.
 4. In **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**.
 
-Step 4 is needed once per version. If you'd rather not trust a download, [build it yourself](#build-from-source).
+Versions installed by DeskLink itself don't need step 4 again. If you'd rather not trust a download, [build it yourself](#build-from-source).
 
 ## Set up
 
@@ -99,15 +100,20 @@ Without TetherCam, DeskLink uses the OBS virtual camera, which WhatsApp does not
 <details>
 <summary><b>Update</b></summary>
 
-Quit DeskLink on both Macs before replacing it. Its permissions stay. If macOS asks for access to the Keychain, where DeskLink keeps the pairing, enter your Mac's password and choose **Always Allow**.
+When a new version is available, DeskLink says so in its window and menu. Choose **Update Both Macs** during a session, or **Update** to change only that Mac. Each Mac downloads the version and checks its certificate. They install it only when both are ready, and the session comes back in a few seconds. Permissions and pairing stay.
 
-From 0.8.0, macOS asks for the permissions one last time, because that version had no certificate. If one looks allowed but DeskLink still asks for it, remove DeskLink from that list in Privacy & Security and add it again.
+To stop the daily check, turn off **Settings → Check for updates every day**. **Check Now** still works.
+
+**From 0.8.1 or earlier, by hand:** quit DeskLink on both Macs, then install the new version as above. If macOS asks for access to the Keychain, where DeskLink keeps the pairing, enter your Mac's password and choose **Always Allow**.
+
+From 0.8.0, macOS also asks for the permissions one last time, because that version had no certificate. If one looks allowed but DeskLink still asks for it, remove DeskLink from that list in Privacy & Security and add it again.
 
 </details>
 
 ## Privacy and security
 
-- Nothing leaves your network: there is no account, server, analytics, or update check.
+- There is no account, server, or analytics. Your screen, input, sound, and camera go only to your other Mac.
+- Once a day, DeskLink asks GitHub for the number of the latest version, and again every hour if GitHub doesn't answer. Like any website, GitHub sees your network address; nothing about you or your Macs is sent. You can turn this off in Settings.
 - The camera turns on only while an app on the main Mac uses it. Audio and video are never recorded.
 - Connections are encrypted with TLS, and the key is kept in each Mac's Keychain.
 - Pairing resists someone who records the network or guesses codes: each code works once, and five wrong ones stop pairing. How it works, and its known weaknesses, are in [SECURITY.md](SECURITY.md).
