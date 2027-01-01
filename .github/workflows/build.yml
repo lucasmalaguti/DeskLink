@@ -21,6 +21,17 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build the package
         run: zsh Tools/package.sh "$RUNNER_TEMP/package"
+      - name: Open it on a Mac which never had DeskLink
+        run: |
+          ditto -x -k "$RUNNER_TEMP"/package/DeskLink-*.zip /Applications
+          open /Applications/DeskLink.app
+          log=~/Library/Logs/DeskLink/DeskLink.log
+          for _ in {1..30}; do grep -q "DeskLink started" "$log" 2>/dev/null && break; sleep 1; done
+          sleep 5
+          screencapture -x "$RUNNER_TEMP/package/first-launch.png" || true
+          cat "$log"
+          pgrep -x DeskLink
+          ! grep -q ERROR "$log"
       - uses: actions/upload-artifact@v7
         with:
           name: DeskLink
