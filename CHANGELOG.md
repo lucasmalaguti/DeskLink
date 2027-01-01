@@ -2,9 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Both Macs need the same one.
 
-## 0.7.0 — 2027-01-01
+## 0.8.0 — 2027-01-01
 
 First public version.
+
+- New pairing: recording the network no longer reveals the code or the key, each code works once, and five wrong codes stop pairing.
+- Companions paired with an earlier version stay paired.
+
+## 0.7.0 — 2027-01-01
+
+Never released.
 
 - Extra display at up to 120 frames per second and full resolution, with the companion's keyboard and trackpad.
 - Optional microphone and camera from the companion.

@@ -23,6 +23,8 @@ final class ClientController: ObservableObject {
     @Published private(set) var videoErrorMessage = ""
     @Published private(set) var inputPaused = false { didSet { if inputPaused != oldValue { updateCamera() } } }
     @Published private(set) var pairingMessage = ""
+    /// Changes when a code brought its key, even if no session followed: the code is spent.
+    @Published private(set) var completedPairings = 0
     @Published private(set) var remotePower: RemotePowerState = .awake { didSet { if remotePower != oldValue { updateCamera() } } }
     @Published private(set) var microphoneEnabled = UserDefaults.standard.bool(forKey: "desklinkMicrophoneEnabled")
     @Published private(set) var microphoneMuted = false
@@ -470,19 +472,24 @@ final class ClientController: ObservableObject {
         alias: String,
         insteadOf cable: Route? = nil,
         resuming: Bool = false,
-        candidate: Int = 0
+        candidate: Int = 0,
+        newKey: Data? = nil
     ) {
-        guard (!isBusy || resuming || candidate > 0), endpoints.indices.contains(candidate) else { return }
+        guard (!isBusy || resuming || candidate > 0 || newKey != nil), endpoints.indices.contains(candidate) else { return }
         let endpoint = endpoints[candidate]
-        if !resuming && candidate == 0 {
+        let isFirstAttempt = !resuming && candidate == 0 && newKey == nil
+        if isFirstAttempt {
             stopConsideringCable()
             recovery.cancel()
             keepSession(onlyWith: alias)
         }
 
         let normalizedCode = pairingCode.filter(\.isNumber)
-        let trustedSecret = normalizedCode.isEmpty ? PairingStore.clientSecret(for: alias) : nil
-        guard normalizedCode.count == 6 || trustedSecret != nil else {
+        let trustedSecret = newKey ?? (normalizedCode.isEmpty ? PairingStore.clientSecret(for: alias) : nil)
+        // With a code, this connection only brings the key; the session follows in another.
+        let pairing = trustedSecret == nil && normalizedCode.count == 6
+            ? try? Pairing.Companion(code: normalizedCode, id: PairingStore.clientID) : nil
+        guard pairing != nil || trustedSecret != nil else {
             if resuming {
                 disconnect()
                 setError("The saved pairing couldn't be read. Enter the code shown on the main Mac to reconnect.")
@@ -501,7 +508,7 @@ final class ClientController: ObservableObject {
                                    interfaceName: interfaceName, quality: quality, alias: alias)
         self.quality = quality
         usesWiFiInsteadOfCable = cable != nil
-        if !resuming && candidate == 0 {
+        if isFirstAttempt {
             remotePower = .awake
             inputPaused = false
             // The user asked for this connection: harmless if the main Mac is awake,
@@ -519,8 +526,9 @@ final class ClientController: ObservableObject {
         let connection = PeerConnection(
             endpoint: endpoint,
             parameters: NetworkSupport.tcpParameters(requiredInterface: requiredInterface,
-                keys: [(trustedSecret == nil ? "pairing" : "trusted", trustedSecret ?? PairingStore.key(for: normalizedCode))]),
-            callbackQueue: .main
+                keys: [trustedSecret.map { ("trusted", $0) } ?? ("pairing", Pairing.transportKey)]),
+            callbackQueue: .main,
+            isTrusted: pairing == nil
         )
         self.connection = connection
         confirmsVideo = false
@@ -540,7 +548,7 @@ final class ClientController: ObservableObject {
             connection.cancel()
             self.connect(endpoints: endpoints, pairingCode: normalizedCode, requiredInterface: requiredInterface,
                          interfaceName: interfaceName, quality: quality, alias: alias, insteadOf: cable,
-                         resuming: resuming, candidate: candidate + 1)
+                         resuming: resuming, candidate: candidate + 1, newKey: newKey)
             return true
         }
 
@@ -553,12 +561,22 @@ final class ClientController: ObservableObject {
                 transportReady = true
                 self.scheduleConnectionTimeout(for: connection, route: route, endpoint: endpoint.debugDescription)
                 DeskLinkLogger.shared.info("Connection ready over: \(path).")
+                if let pairing {
+                    guard let payload = try? JSONEncoder.deskLink.encode(pairing.start) else {
+                        self.failConnection("Pairing couldn't start.", recoverable: false)
+                        return
+                    }
+                    self.connectionPath = path
+                    self.status = .waitingForApproval
+                    self.statusMessage = "Checking the pairing code…"
+                    connection.send(kind: .pairingStart, payload: payload)
+                    return
+                }
                 let displayRequest = DisplayRequest.currentCompanionDisplay(quality: quality, sharp: ClientPreferences().sharpImage)
                 DeskLinkLogger.shared.info("Display requested: \(displayRequest.summary); profile \(quality.rawValue)\(displayRequest.isSharp ? ", full resolution" : ""); video \(displayRequest.videoWidth) × \(displayRequest.videoHeight) at \(Int(displayRequest.videoRefreshRate.rounded())) fps.")
                 let hello = HelloMessage(
                     protocolVersion: AppConstants.protocolVersion,
                     deviceName: Host.current().localizedName ?? "Mac",
-                    pairingCode: normalizedCode,
                     displayRequest: displayRequest,
                     trustedSecret: trustedSecret,
                     clientID: PairingStore.clientID,
@@ -576,8 +594,7 @@ final class ClientController: ObservableObject {
                     guard self.connection === connection else { return }
                     self.connectionPath = path
                     self.status = .waitingForApproval
-                    self.statusMessage = self.wakeInProgress ? Self.wakingMessage
-                        : trustedSecret == nil ? "Checking the pairing code…" : "Connecting to your paired Mac…"
+                    self.statusMessage = self.wakeInProgress ? Self.wakingMessage : "Connecting to your paired Mac…"
                 }
                 connection.send(kind: .hello, payload: payload)
 
@@ -645,6 +662,16 @@ final class ClientController: ObservableObject {
 
         connection.onFrame = { [weak self, weak connection] frame in
             guard let self, let connection, self.connection === connection else { return }
+            if let pairing {
+                guard let key = self.continuePairing(pairing, frame: frame, alias: alias, connection: connection) else { return }
+                self.cancelConnectionTimeout()
+                self.connection = nil
+                connection.cancel()
+                self.connect(endpoints: endpoints, pairingCode: "", requiredInterface: requiredInterface,
+                             interfaceName: interfaceName, quality: quality, alias: alias, insteadOf: cable,
+                             candidate: candidate, newKey: key)
+                return
+            }
             switch frame.kind {
             case .helloAcknowledgement:
                 self.handleAcknowledgement(frame.payload, connection: connection)
@@ -713,6 +740,49 @@ final class ClientController: ObservableObject {
             duration: endpoints.indices.contains(candidate + 1) || isReturningToCable ? 3 : (wakeInProgress ? 5 : 10),
             onTimeout: { tryAlternative("timed out before pairing") }
         )
+    }
+
+    /// The key for the session, at the end. Until then nothing from the other side is trusted:
+    /// any message out of its place ends the pairing.
+    private func continuePairing(_ pairing: Pairing.Companion, frame: WireFrame, alias: String,
+                                 connection: PeerConnection) -> Data? {
+        do {
+            switch frame.kind {
+            case .pairingReply:
+                let reply = try JSONDecoder.deskLink.decode(Pairing.Reply.self, from: frame.payload)
+                connection.send(kind: .pairingConfirmation, payload: try JSONEncoder.deskLink.encode(pairing.confirm(reply)))
+                return nil
+            case .pairingResult:
+                let result = try JSONDecoder.deskLink.decode(Pairing.Result.self, from: frame.payload)
+                let (key, mainMacID) = try pairing.finish(result)
+                DeskLinkLogger.shared.info("Paired with the main Mac.")
+                // The code is spent: keep the key even if the session can't start now.
+                _ = PairingStore.remember(secret: key, receiverID: mainMacID, alias: alias)
+                completedPairings += 1
+                return key
+            case .pairingRefused:
+                let refusal = String(data: frame.payload, encoding: .utf8).flatMap(Pairing.Refusal.init)
+                DeskLinkLogger.shared.warning("Pairing refused: \(refusal?.rawValue ?? "unknown reason").")
+                failConnection(Self.message(for: refusal), recoverable: false)
+                return nil
+            default:
+                throw CPace.InvalidShare()
+            }
+        } catch {
+            DeskLinkLogger.shared.error("Pairing stopped: the other Mac didn't prove that it knows the code.")
+            failConnection("Pairing stopped because the other Mac couldn't prove that it knows the code. Check that you chose the right Mac and try again.", recoverable: false)
+            return nil
+        }
+    }
+
+    private static func message(for refusal: Pairing.Refusal?) -> String {
+        switch refusal {
+        case .wrongCode: return "That code isn't right. Enter the one shown on the main Mac now."
+        case .paused: return "Pairing is paused after several wrong codes. On the main Mac, choose New Code and enter the one it shows."
+        case .busy: return "Another Mac is already connected."
+        case .incompatible: return "The two Macs have incompatible versions of DeskLink. Update both."
+        case nil: return "The main Mac refused to pair."
+        }
     }
 
     private func handleAcknowledgement(_ data: Data, connection: PeerConnection) {

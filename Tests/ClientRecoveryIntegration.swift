@@ -10,13 +10,19 @@ enum PairingStore {
     static let receiverID = "recovery-test-studio"
     static let clientID = "recovery-test-client"
     static let secret = Data(repeating: 0x71, count: 32)
-    static func key(for code: String) -> Data { secret }
     static var revoked = false
-    static func clientSecret(for alias: String) -> Data? { revoked ? Data(repeating: 0x11, count: 32) : secret }
+    static var missing = false, cannotSave = false
+    static var remembered: [(key: Data, receiverID: String, alias: String)] = []
+    static func clientSecret(for alias: String) -> Data? { missing ? nil : revoked ? Data(repeating: 0x11, count: 32) : secret }
     static var names: [String: String] = [:]
     static func identity(for alias: String) -> String { names[alias] ?? alias }
     static func rememberName(_ name: String, of receiverID: String) { names[name] = receiverID }
-    static func remember(secret: Data, receiverID: String, alias: String) -> Bool { names[alias] = receiverID; return true }
+    static func remember(secret: Data, receiverID: String, alias: String) -> Bool {
+        remembered.append((secret, receiverID, alias))
+        guard !cannotSave else { return false }
+        names[alias] = receiverID; missing = false; revoked = false
+        return true
+    }
 }
 struct DiscoveredReceiver {
     static let name = "DeskLink – main Mac"
@@ -213,7 +219,7 @@ final class DeskLinkLogger {
               "Invalid and local-self addresses are not used as direct targets")
 
         do {
-            listener = try NWListener(using: NetworkSupport.tcpParameters(keys: [("trusted", PairingStore.secret)]),
+            listener = try NWListener(using: NetworkSupport.tcpParameters(keys: [("pairing", Pairing.transportKey), ("trusted", PairingStore.secret)]),
                                       on: AppConstants.defaultPort)
         } catch { print(error); finish(1) }
         listener.newConnectionHandler = { connection in
@@ -221,6 +227,7 @@ final class DeskLinkLogger {
             host = peer
             peer.onFrame = { [weak peer] wire in
                 received.append(wire.kind)
+                if let peer, wire.kind == .pairingStart || wire.kind == .pairingConfirmation { answerPairing(peer, wire); return }
                 if wire.kind == .cameraOffer, let offer = try? JSONDecoder.deskLink.decode(CameraOffer.self, from: wire.payload) {
                     offers.append(offer.available)
                 }
@@ -275,13 +282,14 @@ final class DeskLinkLogger {
         }
         if CommandLine.arguments.contains("camera") { await runCameraChecks() }
         if CommandLine.arguments.contains("route") { await runRouteChecks() }
+        if CommandLine.arguments.contains("pairing") { await runPairingChecks() }
         // Custom test AppConstants isolates this from a running DeskLink app.
         ClientPreferences.sharp = true
         ClientPanel.shared = ClientPanel(hardware: FakePanel())
         client.connect(host: "127.0.0.1", pairingCode: "", quality: .quality)
         await until("Production client authenticates and starts its inert capture") { client.status == .active && EventCapture.current?.isRunning == true }
-        check(hellos[0].protocolVersion == 6 && hellos[0].clientID == PairingStore.clientID,
-              "Protocol 6 advertises stable client identity")
+        check(hellos[0].protocolVersion == AppConstants.protocolVersion && hellos[0].clientID == PairingStore.clientID,
+              "The client advertises a stable identity")
         check(hellos[0].wake == true && WakeOnLAN.packets.isEmpty,
               "A connection the user asks for may wake the main Mac; nothing is sent to unknown hardware")
         check(ClientPreferences.addresses == ["127.0.0.1": hardware, PairingStore.receiverID: hardware],
@@ -301,7 +309,7 @@ final class DeskLinkLogger {
         await until("Network loss enters reconnecting state") { client.status == .reconnecting }
         check(client.isBusy && EventCapture.current?.isRunning == false, "Reconnecting releases local input but remains cancelable by the session shortcut")
         await until("Client reconnects automatically without re-entering a code") { client.status == .active && hellos.count == 2 }
-        check(hellos[1].resumeToken == firstToken && hellos[1].pairingCode.isEmpty
+        check(hellos[1].resumeToken == firstToken
               && hellos[1].trustedSecret == PairingStore.secret, "Resume uses saved credentials and the previous session token")
         check(hellos[1].displayRequest == hellos[0].displayRequest, "Recovery preserves requested resolution, refresh, quality and sharpness")
         ClientPreferences.sharp = false
@@ -375,7 +383,7 @@ final class DeskLinkLogger {
         await until("Reconnect uses refreshed destinations for the same saved route") {
             client.status == .active && hellos.count == 8
         }
-        check(hellos[7].resumeToken == fallbackToken && hellos[7].pairingCode.isEmpty,
+        check(hellos[7].resumeToken == fallbackToken && hellos[7].trustedSecret == PairingStore.secret,
               "Address changes preserve authenticated resume and do not prompt for a code")
         client.disconnect()
         stalled?.cancel()
@@ -402,6 +410,125 @@ final class DeskLinkLogger {
     @MainActor static func gesture() {
         let move = PointerMoveMessage(eventType: CGEventType.mouseMoved.rawValue, deltaX: 4, deltaY: 1, flags: 0, button: 0)
         EventCapture.current?.onEvent?(.pointerMove, move.encoded)
+    }
+
+    /// What answers a pairing in place of the main Mac.
+    enum Answer {
+        case honest
+        case knowsNoCode
+        case skipsProof
+        case refuses(String)
+        case pretendsSession
+        case floods
+    }
+    static var code = "482913"
+    static var answers = Answer.honest
+    static var pairing: Pairing.MainMac?
+
+    static func answerPairing(_ peer: PeerConnection, _ wire: WireFrame) {
+        func send<T: Encodable>(_ kind: WireKind, _ value: T) { peer.send(kind: kind, payload: try! JSONEncoder.deskLink.encode(value)) }
+        if wire.kind == .pairingStart {
+            let start = try! JSONDecoder.deskLink.decode(Pairing.Start.self, from: wire.payload)
+            switch answers {
+            case .refuses(let reason):
+                peer.sendAndFinish(kind: .pairingRefused, payload: Data(reason.utf8))
+            case .pretendsSession:
+                send(.helloAcknowledgement, HelloAcknowledgement(accepted: true, message: "Welcome", receiverID: PairingStore.receiverID,
+                                                                 trustedSecret: Data(repeating: 9, count: 32)))
+            case .floods:
+                send(.pairingReply, Pairing.Reply(mainMacID: String(repeating: "x", count: 100_000), share: start.share))
+            default:
+                var known = code
+                if case .knowsNoCode = answers { known = "000000" }
+                pairing = try! Pairing.MainMac(code: known, id: PairingStore.receiverID, start: start)
+                send(.pairingReply, pairing!.reply)
+            }
+            return
+        }
+        let confirmation = try! JSONDecoder.deskLink.decode(Pairing.Confirmation.self, from: wire.payload)
+        let result = try! pairing!.result(delivering: PairingStore.secret)
+        switch answers {
+        case .honest where !pairing!.accepts(confirmation):
+            peer.sendAndFinish(kind: .pairingRefused, payload: Data(Pairing.Refusal.wrongCode.rawValue.utf8))
+        case .skipsProof:
+            send(.pairingResult, Pairing.Result(tag: Data(count: 64), sealedKey: result.sealedKey))
+        default:
+            // Like the real one: the code is spent.
+            if case .honest = answers { code = String(format: "%06d", (Int(code)! + 1) % 1_000_000) }
+            send(.pairingResult, result)
+        }
+    }
+
+    @MainActor static func runPairingChecks() async {
+        PairingStore.missing = true
+        let here = NWEndpoint.hostPort(host: "127.0.0.1", port: AppConstants.defaultPort)
+        let receiver = DiscoveredReceiver(endpoints: [here], interface: nil, pairingIdentity: PairingStore.receiverID)
+        func starts() -> Int { EventCapture.current?.isRunning == true ? 1 : 0 }
+        client.connect(to: receiver, pairingCode: "", quality: .quality)
+        check(client.status == .error && client.statusMessage.contains("6-digit"), "Without a saved pairing, the code is needed")
+
+        for (answer, expected, label) in [
+            (Answer.knowsNoCode, "couldn't prove", "A Mac which doesn't know the code is found out"),
+            (.skipsProof, "couldn't prove", "So is one which skips its proof"),
+            (.pretendsSession, "couldn't prove", "and one which starts a session without pairing"),
+            (.floods, "Invalid network frame", "A huge answer is refused before it is read"),
+            (.refuses("paused"), "choose New Code", "A paused main Mac says what to do there"),
+            (.refuses("busy"), "already connected", "A busy main Mac is reported"),
+            (.refuses("incompatible"), "Update both", "Another version is reported"),
+            (.refuses("Enter your password at example.com"), "refused to pair", "A stranger's text is never shown")
+        ] {
+            answers = answer; received = []
+            client.connect(to: receiver, pairingCode: code, quality: .quality)
+            await until("\(label): the pairing ends") { client.status == .error && client.statusMessage.contains(expected) }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            check(PairingStore.remembered.isEmpty && hellos.isEmpty && !received.contains(.hello) && starts() == 0
+                  && client.status == .error && !client.statusMessage.contains("example.com"), label)
+        }
+        answers = .honest; received = []
+        client.connect(to: receiver, pairingCode: "111111", quality: .quality)
+        await until("A wrong code ends the pairing") { client.status == .error && client.statusMessage.contains("isn't right") }
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        check(received == [.pairingStart, .pairingConfirmation] && PairingStore.remembered.isEmpty && client.completedPairings == 0, "A wrong code is tried once, never again by itself")
+
+        received = []
+        client.connect(to: DiscoveredReceiver(endpoints: [.hostPort(host: "127.0.0.1", port: 9), here], interface: nil,
+                                              pairingIdentity: PairingStore.receiverID), pairingCode: code.prefix(3) + " " + code.suffix(3), quality: .quality)
+        await until("The right code ends in a session, even on the second address") { client.status == .active && EventCapture.current?.isRunning == true }
+        check(Array(received.prefix(3)) == [.pairingStart, .pairingConfirmation, .hello] && hellos.count == 1, "First the key, then one session")
+        check(hellos[0].trustedSecret == PairingStore.secret && PairingStore.remembered.first?.key == PairingStore.secret
+              && PairingStore.remembered.first?.alias == PairingStore.receiverID && client.pairingMessage.isEmpty, "The key received is the one saved and used")
+        client.disconnect()
+        await until("The session ends") { client.status == .idle }
+        received = []
+        client.connect(to: receiver, pairingCode: "", quality: .quality)
+        await until("The next session needs no code") { client.status == .active }
+        check(!received.contains(.pairingStart), "and pairs no more")
+        client.disconnect()
+        await until("That session ends too") { client.status == .idle }
+
+        PairingStore.missing = true; PairingStore.remembered = []; busyNext = true
+        let paired = client.completedPairings
+        client.connect(to: receiver, pairingCode: code, quality: .quality)
+        await until("A main Mac which can't start the session says so") { client.status == .error && client.statusMessage.contains("already connected") }
+        check(PairingStore.remembered.count == 1 && !PairingStore.missing && client.completedPairings == paired + 1,
+              "The pairing is kept and the window told to clear the code, because it is spent")
+        client.connect(to: receiver, pairingCode: "", quality: .quality)
+        await until("Trying again without a code connects") { client.status == .active }
+        client.disconnect()
+        await until("The session after a refusal ends") { client.status == .idle }
+        PairingStore.revoked = true
+        client.connect(to: receiver, pairingCode: code, quality: .quality)
+        await until("A new code replaces a pairing which the main Mac removed") { client.status == .active }
+        client.disconnect()
+        await until("The replaced pairing's session ends") { client.status == .idle }
+        PairingStore.missing = true; PairingStore.cannotSave = true
+        client.connect(host: "127.0.0.1", pairingCode: code, quality: .quality)
+        await until("A locked Keychain doesn't prevent this session") { client.status == .active }
+        check(client.pairingMessage.contains("Keychain"), "but the user learns that the code will be needed again")
+        client.disconnect()
+        await until("The last session ends") { client.status == .idle }
+        print("PASS: \(checks) client pairing checks; no packet sent, no physical capture or power change.")
+        finish(0)
     }
 
     @MainActor static func runCameraChecks() async {
@@ -993,6 +1120,6 @@ final class DeskLinkLogger {
 enum AppConstants {
     static let defaultPort = NWEndpoint.Port(rawValue: UInt16.random(in: 50_000...60_000))!
     static let maximumFrameSize = 16 * 1_024 * 1_024
-    static let protocolVersion = 6
+    static let protocolVersion = 7
     static let bonjourType = "_desklink-recovery-test._tcp"
 }

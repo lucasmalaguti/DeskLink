@@ -14,7 +14,7 @@ body:
     attributes:
       label: DeskLink version
       description: At the bottom of Settings, in the DeskLink window
-      placeholder: "0.7.0 (42)"
+      placeholder: "0.8.0 (43)"
     validations:
       required: true
   - type: input

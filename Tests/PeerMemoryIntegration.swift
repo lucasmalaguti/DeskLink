@@ -34,6 +34,7 @@ final class DeskLinkLogger {
         peak = baseline
         listener.newConnectionHandler = { connection in
             let peer = PeerConnection(acceptedConnection: connection, queue: queue)
+            peer.trust() // As after authentication.
             accepted = peer
             peer.onFrame = receive
             peer.onStateChange = { state in

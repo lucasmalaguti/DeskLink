@@ -80,6 +80,7 @@ struct ClientView: View {
         .onChange(of: controller.status) { status in
             if status == .active { pairingCode = ""; wantsNewCode = false }
         }
+        .onChange(of: controller.completedPairings) { _ in pairingCode = ""; wantsNewCode = false }
     }
 
     // MARK: Header

@@ -44,7 +44,8 @@ final class ReceiverController: ObservableObject {
     var isActive: Bool { status == .active }
     private(set) var didShutdown = false
     private(set) var startCount = 0
-    func start() { startCount += 1; onRunChoice?(true); status = Self.failStart ? .error : .listening }
+    private(set) var startedByItself = false
+    func start(automatically: Bool = false) { startCount += 1; startedByItself = automatically; onRunChoice?(true); status = Self.failStart ? .error : .listening }
     func stop() { onRunChoice?(false); status = .stopped }
     func shutdown() { didShutdown = true }
 }
@@ -305,6 +306,7 @@ enum MenuModeIntegration {
         check(model.receiver.startCount == 0 && shortcut.enabled && FailureGuard.current?.isGuarding == false,
               "the companion gets its shortcut and never a receiver")
         model.choose(.main)
+        check(!model.receiver.startedByItself, "choosing the role is a person's request")
         check(model.receiver.startCount == 1 && model.receiver.status == .listening && !shortcut.enabled, "the main Mac turns on by itself")
         model.choose(.companion)
         check(model.receiver.status == .stopped && shortcut.enabled, "and turns off when it becomes the companion")
@@ -330,6 +332,7 @@ enum MenuModeIntegration {
         func opened() -> Bool { controlWindows.filter(\.isVisible).count > before }
 
         var mainMac = open()
+        check(mainMac.receiver.startedByItself, "a launch is not: it gives nobody more pairing codes to try")
         check(mainMac.receiver.startCount == 1 && !opened(), "an ordinary launch starts the main Mac receiver, without windows")
         check(LoginItem.requests == 1, "the main Mac asks to be opened at login")
         check(FailureGuard.current?.isGuarding == true, "the main Mac is opened again after a failure")

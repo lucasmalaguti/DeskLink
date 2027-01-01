@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import Security
 
@@ -53,10 +52,6 @@ enum PairingStore {
                 "The pairing couldn't be saved in Keychain. Unlock your keychain and try again."])
         }
         return Data(bytes)
-    }
-
-    static func key(for code: String) -> Data {
-        Data(SHA256.hash(data: Data("DeskLink pairing v5:\(code)".utf8)))
     }
 
     static func clientSecret(for alias: String) -> Data? {

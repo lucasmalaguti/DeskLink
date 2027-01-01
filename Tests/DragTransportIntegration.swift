@@ -57,6 +57,7 @@ enum PairingStore { static let receiverID = "drag-test-only" }
         listener = try! NWListener(using: parameters)
         listener!.newConnectionHandler = { connection in
             let peer = PeerConnection(acceptedConnection: connection, queue: mainMacQueue)
+            peer.trust() // As after authentication.
             mainMac = peer
             peer.onFrame = { receive($0) }
             peer.onStateChange = { if case .ready = $0 { queueEverythingAtOnce() } }

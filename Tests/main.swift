@@ -125,7 +125,6 @@ let decoder = FrameDecoder()
 check(try! decoder.append(frame.prefix(3)).isEmpty, "Partial power message waits for the complete frame")
 check(try! decoder.append(frame.dropFirst(3)).first?.kind == .powerState, "Power message survives TCP fragmentation")
 let trustedKey = Data(repeating: 0xA7, count: 32)
-let pinKey = PairingStore.key(for: "123456")
 
 func ownPowerAssertions() -> [[String: Any]] {
     var result: Unmanaged<CFDictionary>?
@@ -147,7 +146,7 @@ func tlsProbe(identity: String, key: Data, expected: Bool, label: String) throws
     let queue = DispatchQueue(label: "desklink.tests.tls.\(label)")
     let ready = DispatchSemaphore(value: 0)
     let finished = DispatchSemaphore(value: 0)
-    let listener = try NWListener(using: NetworkSupport.tcpParameters(keys: [("pairing", pinKey), ("trusted", trustedKey)]), on: .any)
+    let listener = try NWListener(using: NetworkSupport.tcpParameters(keys: [("pairing", Pairing.transportKey), ("trusted", trustedKey)]), on: .any)
     var accepted: [NWConnection] = []
     var success = false
     listener.stateUpdateHandler = { state in
@@ -198,10 +197,11 @@ func tlsProbe(identity: String, key: Data, expected: Bool, label: String) throws
     }
 }
 
-try tlsProbe(identity: "pairing", key: pinKey, expected: true, label: "First pairing establishes encrypted local transport")
-try tlsProbe(identity: "trusted", key: trustedKey, expected: true, label: "Remembered key reconnects without a PIN")
-try tlsProbe(identity: "pairing", key: PairingStore.key(for: "999999"), expected: false, label: "Wrong PIN cannot establish a session")
+try tlsProbe(identity: "pairing", key: Pairing.transportKey, expected: true, label: "A first pairing shares the port of the sessions")
+try tlsProbe(identity: "trusted", key: trustedKey, expected: true, label: "Remembered key reconnects without a code")
+try tlsProbe(identity: "trusted", key: Pairing.transportKey, expected: false, label: "The pairing transport cannot pass for a session")
 try tlsProbe(identity: "trusted", key: Data(repeating: 1, count: 32), expected: false, label: "Revoked key cannot establish a session")
+runPairingTests()
 runWakeIntentTests()
 runLoginItemTests()
 runScrollTests()

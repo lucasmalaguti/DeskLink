@@ -7,14 +7,14 @@ import Network
 // boundaries. Never captures screens, creates displays, posts HID or changes power.
 enum AppConstants {
     static let defaultPort = NWEndpoint.Port(rawValue: UInt16.random(in: 50_000...60_000))!
-    static let protocolVersion = 5
+    static let protocolVersion = 7
     static let bonjourType = "_desklinktest._tcp"
     static let maximumFrameSize = 16 * 1_024 * 1_024
 }
 enum PairingStore {
     static let receiverID = "integration-only"
-    static func key(for code: String) -> Data { Data(repeating: 0x52, count: 32) }
-    static func receiverSecret() throws -> Data { Data(repeating: 0x73, count: 32) }
+    static let secret = Data(repeating: 0x73, count: 32)
+    static func receiverSecret() throws -> Data { secret }
     static func forgetClients() {}
 }
 enum WakeOnLAN { static func hardwareAddresses() -> [String] { [] } }
@@ -137,7 +137,8 @@ enum ReceiverPowerIntegration {
     }
 
     @MainActor static func run() async {
-        receiver = ReceiverController(reservationDuration: 3)
+        await runRelaunchChecks()
+        receiver = ReceiverController(reservationDuration: 3, defaults: defaults)
         var choices: [Bool] = []
         receiver.onRunChoice = { choices.append($0) }
         receiver.start()
@@ -156,6 +157,7 @@ enum ReceiverPowerIntegration {
             receiver.status == .listening && discovery.errorMessage == nil
         }
         check(receiver.pairingCode == originalCode, "Automatic recovery preserves the original pairing code")
+        await runPairingChecks(interrupted: interrupted)
         VirtualDisplayManager.failNext = true
         openRecoveryClient(id: "any-notebook", token: nil)
         await until("A refused display is reported to the client") { lastAck != nil }
@@ -206,12 +208,12 @@ enum ReceiverPowerIntegration {
         VirtualDisplayManager.created = 0; VirtualDisplayManager.removed = 0
         VideoStreamer.current?.starts = 0; VideoStreamer.current?.stops = 0
         client = PeerConnection(endpoint: .hostPort(host: "127.0.0.1", port: AppConstants.defaultPort),
-            parameters: NetworkSupport.tcpParameters(keys: [("pairing", PairingStore.key(for: receiver.pairingCode))]), callbackQueue: .main)
+            parameters: NetworkSupport.tcpParameters(keys: [("trusted", PairingStore.secret)]), callbackQueue: .main)
         client.onStateChange = { state in
             if case .ready = state {
-                let hello = HelloMessage(protocolVersion: 5, deviceName: "Integration client",
-                    pairingCode: receiver.pairingCode,
-                    displayRequest: DisplayRequest(pixelWidth: 2048, pixelHeight: 1280, refreshRate: 60, quality: .quality))
+                let hello = HelloMessage(protocolVersion: AppConstants.protocolVersion, deviceName: "Integration client",
+                    displayRequest: DisplayRequest(pixelWidth: 2048, pixelHeight: 1280, refreshRate: 60, quality: .quality),
+                    trustedSecret: PairingStore.secret)
                 client.send(kind: .hello, payload: try! JSONEncoder.deskLink.encode(hello))
             }
         }
@@ -342,7 +344,7 @@ enum ReceiverPowerIntegration {
         check(receiver.status == .listening && power.activityCount == 1 && lastAck?.waking == nil,
               "Automatic reconnection keeps the receiver available and does not wake the main Mac")
         client.cancel()
-        openRecoveryClient(id: "same-notebook", token: nil, wake: true, code: "wrong")
+        openRecoveryClient(id: "same-notebook", token: nil, wake: true, secret: Data(repeating: 1, count: 32))
         await until("Wrong code during sleep is answered") { lastAck != nil }
         check(lastAck?.accepted == false && lastAck?.retryable != true && power.activityCount == 1,
               "An unauthenticated request can never wake the main Mac")
@@ -414,6 +416,7 @@ enum ReceiverPowerIntegration {
         await until("Receiver can be restarted after a permanent failure") { receiver.status == .listening }
         receiver.handleListenerFailure(interrupted)
         receiver.shutdown(); client.cancel()
+        defaults.removePersistentDomain(forName: suite)
         try? await Task.sleep(nanoseconds: 1_300_000_000)
         check(receiver.status != .listening, "Shutdown cancels the pending receiver restart")
         check(choices.last == true, "Quitting is not remembered as stopping the receiver")
@@ -421,19 +424,180 @@ enum ReceiverPowerIntegration {
         exit(0)
     }
 
-    @MainActor static func openRecoveryClient(id: String, token: String?, wake: Bool? = nil, code: String? = nil,
+    /// Someone on the network who knows what everyone knows: the port and the pairing transport.
+    final class Stranger {
+        let peer = PeerConnection(endpoint: .hostPort(host: "127.0.0.1", port: AppConstants.defaultPort),
+            parameters: NetworkSupport.tcpParameters(keys: [("pairing", Pairing.transportKey)]), callbackQueue: .main)
+        var kinds: [WireKind] = [], refusal: Pairing.Refusal?, key: Data?
+        var ready = false, closed = false
+        var holdsConfirmation = false
+        private var pairing: Pairing.Companion?
+        private var confirmation: Data?
+
+        init() {
+            peer.onStateChange = { [weak self] state in
+                switch state {
+                case .ready: self?.ready = true
+                case .failed, .cancelled: self?.closed = true
+                default: break
+                }
+            }
+            peer.onFrame = { [weak self] frame in
+                guard let self else { return }
+                self.kinds.append(frame.kind)
+                switch frame.kind {
+                case .pairingReply:
+                    let reply = try! JSONDecoder.deskLink.decode(Pairing.Reply.self, from: frame.payload)
+                    self.confirmation = try! JSONEncoder.deskLink.encode(self.pairing!.confirm(reply))
+                    if !self.holdsConfirmation { self.confirm() }
+                case .pairingResult:
+                    self.key = try? self.pairing!.finish(JSONDecoder.deskLink.decode(Pairing.Result.self, from: frame.payload)).key
+                case .pairingRefused:
+                    self.refusal = Pairing.Refusal(rawValue: String(decoding: frame.payload, as: UTF8.self))
+                default: break
+                }
+            }
+            peer.start()
+        }
+        func pair(_ code: String, version: Int = AppConstants.protocolVersion) {
+            pairing = try! Pairing.Companion(code: code, id: "stranger")
+            var start = pairing!.start
+            start.protocolVersion = version
+            peer.send(kind: .pairingStart, payload: try! JSONEncoder.deskLink.encode(start))
+        }
+        func confirm() { peer.send(kind: .pairingConfirmation, payload: confirmation!) }
+    }
+
+    @MainActor static func stranger(_ what: String, _ work: (Stranger) -> Void, until done: @escaping (Stranger) -> Bool = { $0.closed }) async -> Stranger {
+        let stranger = Stranger()
+        await until("\(what): connects") { stranger.ready }
+        work(stranger)
+        await until("\(what): is answered") { done(stranger) }
+        return stranger
+    }
+
+    static let suite = "com.desklink.tests.receiver-pairing.\(UUID().uuidString)"
+    static let defaults = UserDefaults(suiteName: suite)!
+
+    @MainActor static func runRelaunchChecks() async {
+        func launch(automatically: Bool) async {
+            receiver = ReceiverController(defaults: defaults)
+            receiver.start(automatically: automatically)
+            await until("The main Mac listens after a launch") { receiver.status == .listening }
+        }
+        func guess(_ times: Int) async {
+            for _ in 0..<times {
+                let code = String(format: "%06d", (Int(receiver.pairingCode)! + 1) % 1_000_000)
+                _ = await stranger("Guess", { $0.pair(code) })
+            }
+        }
+        await launch(automatically: true)
+        check(!receiver.pairingPaused && Int(receiver.pairingCode) != nil, "An ordinary launch shows a code")
+        await guess(3)
+        receiver.shutdown()
+        await launch(automatically: true)
+        await guess(1)
+        check(!receiver.pairingPaused, "Wrong codes before a restart still count")
+        await guess(1)
+        check(receiver.pairingPaused, "so that restarts don't add guesses")
+        receiver.shutdown()
+        await launch(automatically: true)
+        let guest = await stranger("After a restart", { $0.pair("000000") })
+        check(receiver.pairingPaused && receiver.pairingCode == "------" && guest.refusal == .paused, "A restart by itself doesn't allow pairing again")
+        receiver.stop()
+        receiver.start()
+        check(!receiver.pairingPaused && Int(receiver.pairingCode) != nil, "Someone who turns it on does")
+        await until("It listens again") { receiver.status == .listening }
+        receiver.shutdown()
+    }
+
+    @MainActor static func runPairingChecks(interrupted: NWError) async {
+        func wrong(_ code: String) -> String { String(format: "%06d", (Int(code)! + 1) % 1_000_000) }
+        let first = receiver.pairingCode
+        check(first.count == 6 && Int(first) != nil && !receiver.pairingPaused, "The main Mac shows six digits")
+        let paired = await stranger("Right code", { $0.pair(first) })
+        check(paired.key == PairingStore.secret && paired.kinds == [.pairingReply, .pairingResult], "The right code brings the key of the sessions")
+        check(receiver.pairingCode != first && Int(receiver.pairingCode) != nil, "and is replaced, because it was used")
+        check(receiver.status == .listening && VirtualDisplayManager.created == 0, "Pairing alone starts no session and creates no display")
+        let reused = await stranger("Used code", { $0.pair(first) })
+        check(reused.key == nil && reused.refusal == .wrongCode && reused.kinds == [.pairingReply, .pairingRefused],
+              "A used code is refused, and the refusal proves nothing to whoever guessed")
+
+        let shared = receiver.pairingCode
+        let slow = await stranger("Two at once", { $0.holdsConfirmation = true; $0.pair(shared) }, until: { $0.kinds == [.pairingReply] })
+        let fast = await stranger("The faster one", { $0.pair(shared) })
+        slow.confirm()
+        await until("The slower one is answered") { slow.closed }
+        check(fast.key == PairingStore.secret && slow.key == nil && slow.refusal == .wrongCode, "A code pairs one companion, even with two at the same time")
+
+        let old = await stranger("Another version", { $0.pair(receiver.pairingCode, version: 6) })
+        check(old.refusal == .incompatible, "Another version is told to update")
+        let hello = HelloMessage(protocolVersion: AppConstants.protocolVersion, deviceName: "Stranger",
+            displayRequest: DisplayRequest(pixelWidth: 2048, pixelHeight: 1280, refreshRate: 60, quality: .quality), wake: true)
+        let uninvited = await stranger("No key", { $0.peer.send(kind: .hello, payload: try! JSONEncoder.deskLink.encode(hello)) })
+        check(uninvited.kinds == [.helloAcknowledgement] && VirtualDisplayManager.requests.isEmpty && SessionPower.current!.activityCount == 0,
+              "Without the key there is no session, display or wake")
+        EventInjector.injected = 0
+        let typist = await stranger("Input without a session", {
+            $0.peer.send(kind: .pointerMove, payload: PointerMoveMessage(eventType: 5, deltaX: 1, deltaY: 1, flags: 0, button: 0).encoded) })
+        check(typist.kinds == [.error] && EventInjector.injected == 0, "Input is never accepted before a session")
+        // Valid, and answered if it were small.
+        let padded = HelloMessage(protocolVersion: AppConstants.protocolVersion, deviceName: String(repeating: "x", count: 20_000), displayRequest: hello.displayRequest)
+        let large = await stranger("Large message", { $0.peer.send(kind: .hello, payload: try! JSONEncoder.deskLink.encode(padded)) })
+        let announced = await stranger("Garbage", { $0.peer.send(kind: .pairingStart, payload: Data("{}".utf8)) })
+        let hasty = await stranger("Confirmation first", { $0.peer.send(kind: .pairingConfirmation, payload: Data(#"{"tag":""}"#.utf8)) })
+        let twice = await stranger("Two starts", { $0.holdsConfirmation = true; $0.pair("000000"); $0.pair("000001") })
+        check([large, announced, hasty].allSatisfy { $0.kinds.isEmpty } && twice.kinds.count <= 1 && twice.key == nil, "Messages which are large, invalid or out of place end the connection")
+        check(receiver.status == .listening && !receiver.pairingPaused, "and nothing else")
+        receiver.renewPairingCode()
+        let insistent = await stranger("Many tries at once", { stranger in
+            for _ in 0..<20 {
+                stranger.pair(wrong(receiver.pairingCode))
+                stranger.peer.send(kind: .pairingConfirmation, payload: Data(#"{"tag":""}"#.utf8))
+            }
+        })
+        check(insistent.kinds.filter { $0 == .pairingReply }.count <= 1 && defaults.integer(forKey: "wrongPairingCodes") == 1, "A connection has one try, however much it sends")
+
+        receiver.renewPairingCode()
+        for attempt in 1...ReceiverController.maximumWrongCodes {
+            let guess = await stranger("Guess \(attempt)", { $0.pair(wrong(receiver.pairingPaused ? "0" : receiver.pairingCode)) })
+            check(guess.key == nil && guess.refusal == (attempt < ReceiverController.maximumWrongCodes ? .wrongCode : .paused), "Guess \(attempt) is refused")
+        }
+        check(receiver.pairingPaused && receiver.pairingCode == "------" && receiver.status == .listening, "Too many wrong codes pause pairing and remove the code")
+        let blank = await stranger("No code", { $0.pair("------") })
+        check(blank.refusal == .paused && blank.kinds == [.pairingRefused], "While paused, nothing is even tried")
+        receiver.handleListenerFailure(interrupted)
+        await until("The listener returns from a failure") { receiver.status == .listening }
+        check(receiver.pairingPaused, "A network failure doesn't allow more guesses")
+        openRecoveryClient(id: "same-notebook", token: nil)
+        await until("A paired companion still connects while pairing is paused") { lastAck?.accepted == true && receiver.isActive }
+        receiver.renewPairingCode()
+        let meanwhile = await stranger("During a session", { $0.pair(receiver.pairingCode) })
+        check(meanwhile.refusal == .busy && receiver.isActive, "Nobody pairs during a session, which continues")
+        let images = CameraReceiver.current!.images
+        client.send(kind: .cameraFrame, payload: Data(count: 200_000))
+        await until("After authentication, large messages pass") { CameraReceiver.current!.images == images + 1 }
+        client.sendAndFinish(kind: .goodbye)
+        await until("That session ends") { receiver.status == .listening }
+        let again = await stranger("New code", { $0.pair(receiver.pairingCode) })
+        check(again.key == PairingStore.secret, "A new code, asked for at the main Mac, allows pairing again")
+        VirtualDisplayManager.created = 0; VirtualDisplayManager.removed = 0; VirtualDisplayManager.requests = []
+        SessionPower.current!.activityCount = 0; EventInjector.injected = 0
+        CameraReceiver.current!.images = 0
+    }
+
+    @MainActor static func openRecoveryClient(id: String, token: String?, wake: Bool? = nil, secret: Data? = PairingStore.secret,
                                               videoReceipts: Bool? = nil, sharp: Bool = false, camera: Bool? = nil, insteadOfCable: Bool? = nil) {
         lastAck = nil; kinds = []
         let peer = PeerConnection(endpoint: .hostPort(host: "127.0.0.1", port: AppConstants.defaultPort),
-            parameters: NetworkSupport.tcpParameters(keys: [("pairing", PairingStore.key(for: receiver.pairingCode))]), callbackQueue: .main)
+            parameters: NetworkSupport.tcpParameters(keys: [("trusted", PairingStore.secret)]), callbackQueue: .main)
         client = peer
         peer.onStateChange = { [weak peer] state in
             if case .ready = state {
                 let hello = HelloMessage(protocolVersion: AppConstants.protocolVersion, deviceName: "Recovery test",
-                    pairingCode: code ?? receiver.pairingCode,
                     displayRequest: DisplayRequest(pixelWidth: 2048, pixelHeight: 1280, refreshRate: 60, quality: .quality,
                                                    sharpWidth: sharp ? 3024 : nil, sharpHeight: sharp ? 1890 : nil),
-                    clientID: id, resumeToken: token, wake: wake, videoReceipts: videoReceipts, camera: camera, insteadOfCable: insteadOfCable)
+                    trustedSecret: secret, clientID: id, resumeToken: token, wake: wake, videoReceipts: videoReceipts, camera: camera, insteadOfCable: insteadOfCable)
                 peer?.send(kind: .hello, payload: try! JSONEncoder.deskLink.encode(hello))
             }
         }

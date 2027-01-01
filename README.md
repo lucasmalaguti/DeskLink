@@ -56,7 +56,7 @@ Step 4 is needed once per version. If you'd rather not trust a download, [build 
    | Input Monitoring | | ● |
    | Local Network, if asked | ● | ● |
 
-3. On the companion, pick your main Mac, type the six-digit code it shows, and choose **Connect**. The code is needed only once.
+3. On the companion, pick your main Mac, type the six-digit code it shows, and choose **Connect**. Each companion needs a code only once.
 4. On the main Mac, arrange the new display in **System Settings → Displays**.
 
 From then on, the main Mac is ready as soon as you log in.
@@ -108,7 +108,7 @@ Quit DeskLink on both Macs before replacing it. Public packages carry no certifi
 - Nothing leaves your network: there is no account, server, analytics, or update check.
 - The camera turns on only while an app on the main Mac uses it. Audio and video are never recorded.
 - Connections are encrypted with TLS, and the key is kept in each Mac's Keychain.
-- **Pair on a network you trust.** The first pairing relies on a six-digit code, and someone recording the network at that moment could recover the key. See [SECURITY.md](SECURITY.md).
+- Pairing resists someone who records the network or guesses codes: each code works once, and five wrong ones stop pairing. How it works, and its known weaknesses, are in [SECURITY.md](SECURITY.md).
 
 ## Known limits
 

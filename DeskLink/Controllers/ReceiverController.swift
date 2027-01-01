@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import CoreGraphics
+import CryptoKit
 import Foundation
 import Network
 
@@ -15,7 +16,21 @@ final class ReceiverController: ObservableObject {
 
     @Published private(set) var status: Status = .stopped
     @Published private(set) var statusMessage = "DeskLink is off on this Mac."
-    @Published private(set) var pairingCode = "------"
+    @Published private(set) var pairingCode = noCode
+    /// Too many wrong codes: nobody can pair until someone at this Mac asks for a new one.
+    @Published private(set) var pairingPaused = false
+    private static let noCode = "------"
+    static let maximumWrongCodes = 5
+    private static let wrongCodesKey = "wrongPairingCodes"
+    /// Kept between launches, so that restarting this Mac gives nobody more guesses.
+    private var wrongCodes: Int {
+        get { defaults.integer(forKey: Self.wrongCodesKey) }
+        set { defaults.set(newValue, forKey: Self.wrongCodesKey) }
+    }
+    private let defaults: UserDefaults
+    private var pairings: [UUID: Pairing.MainMac] = [:]
+    /// Connections which have already had their try.
+    private var pairingTries = Set<UUID>()
     @Published private(set) var connectedDevice = ""
     /// Why the other Mac has no image. Empty while all is well.
     @Published private(set) var videoProblem = ""
@@ -68,7 +83,8 @@ final class ReceiverController: ObservableObject {
 
     var isActive: Bool { status == .active }
 
-    init(reservationDuration: TimeInterval = 30) {
+    init(reservationDuration: TimeInterval = 30, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         self.reservationDuration = max(0.5, reservationDuration)
         microphone.onStatus = { [weak self] state in
             guard let self else { return }
@@ -126,12 +142,15 @@ final class ReceiverController: ObservableObject {
     /// Told whether the receiver should run, for the next launch. Quitting is neither.
     var onRunChoice: ((Bool) -> Void)?
 
-    func start() {
+    /// `automatically`: by the app itself, with perhaps nobody at this Mac.
+    func start(automatically: Bool = false) {
         guard listener == nil, !listenerRecovery.isPending, authenticatedPeerID == nil else { return }
         onRunChoice?(true)
         listenerError = nil
         DeskLinkLogger.shared.info("Listening for companions on TCP port \(AppConstants.defaultPort.rawValue).")
-        pairingCode = String(format: "%06d", Int.random(in: 0...999_999))
+        if automatically, wrongCodes >= Self.maximumWrongCodes { pausePairing() }
+        else if automatically { showNewCode() }
+        else { renewPairingCode() }
         status = .starting
         statusMessage = "Turning on…"
         videoProblem = ""
@@ -144,6 +163,22 @@ final class ReceiverController: ObservableObject {
         }
     }
 
+    /// Someone at this Mac asked for it. Also allows pairing again after too many wrong codes.
+    func renewPairingCode() {
+        wrongCodes = 0
+        showNewCode()
+    }
+
+    private func showNewCode() {
+        pairingPaused = false
+        pairingCode = String(format: "%06d", Int.random(in: 0...999_999))
+    }
+
+    private func pausePairing() {
+        pairingPaused = true
+        pairingCode = Self.noCode
+    }
+
     // Rebuild only the listening socket and advertisement, not the session.
     // The pairing code and TLS credentials belong to the user's start/stop cycle.
     private func startListener() {
@@ -151,7 +186,7 @@ final class ReceiverController: ObservableObject {
         do {
             let listener = try NWListener(
                 using: NetworkSupport.tcpParameters(keys: [
-                    ("pairing", PairingStore.key(for: pairingCode)), ("trusted", receiverSecret)
+                    ("pairing", Pairing.transportKey), ("trusted", receiverSecret)
                 ]),
                 on: AppConstants.defaultPort
             )
@@ -218,6 +253,8 @@ final class ReceiverController: ObservableObject {
         authenticationTimeouts.removeAll()
         peers.values.forEach { $0.cancel() }
         peers.removeAll()
+        pairings.removeAll()
+        pairingTries.removeAll()
         authenticatedPeerID = nil
         preparingPeerID = nil
         activeVideo = nil
@@ -229,7 +266,8 @@ final class ReceiverController: ObservableObject {
         virtualDisplayManager.destroy()
         status = .stopped
         statusMessage = "DeskLink is off on this Mac."
-        pairingCode = "------"
+        pairingCode = Self.noCode
+        pairingPaused = false
     }
 
     func shutdown() {
@@ -241,6 +279,8 @@ final class ReceiverController: ObservableObject {
         stopListener()
         peers.values.forEach { $0.cancel() }
         peers.removeAll()
+        pairings.removeAll()
+        pairingTries.removeAll()
         authenticatedPeerID = nil
         preparingPeerID = nil
         activeVideo = nil
@@ -359,6 +399,10 @@ final class ReceiverController: ObservableObject {
             authenticate(peer, payload: frame.payload)
             return
         }
+        if frame.kind == .pairingStart || frame.kind == .pairingConfirmation {
+            pair(peer, frame: frame)
+            return
+        }
 
         guard authenticatedPeerID == peer.id else {
             peer.sendAndFinish(kind: .error, payload: Data("Pairing is required.".utf8))
@@ -418,6 +462,58 @@ final class ReceiverController: ObservableObject {
         }
     }
 
+    private func pair(_ peer: PeerConnection, frame: WireFrame) {
+        guard authenticatedPeerID != peer.id else { return }
+        let current = pairings.removeValue(forKey: peer.id)
+        guard !pairingPaused, pairingCode != Self.noCode else {
+            refusePairing(peer, .paused)
+            return
+        }
+        guard authenticatedPeerID == nil, preparingPeerID == nil else {
+            refusePairing(peer, .busy)
+            return
+        }
+        do {
+            if frame.kind == .pairingStart {
+                guard pairingTries.insert(peer.id).inserted else { throw CPace.InvalidShare() }
+                let start = try JSONDecoder.deskLink.decode(Pairing.Start.self, from: frame.payload)
+                guard start.protocolVersion == AppConstants.protocolVersion else {
+                    DeskLinkLogger.shared.warning(
+                        "Pairing refused: remote protocol \(start.protocolVersion), local \(AppConstants.protocolVersion)."
+                    )
+                    refusePairing(peer, .incompatible)
+                    return
+                }
+                let pairing = try Pairing.MainMac(code: pairingCode, id: PairingStore.receiverID, start: start)
+                let reply = try JSONEncoder.deskLink.encode(pairing.reply)
+                pairings[peer.id] = pairing
+                peer.send(kind: .pairingReply, payload: reply)
+                return
+            }
+            guard let current else { throw CPace.InvalidShare() }
+            let confirmation = try JSONDecoder.deskLink.decode(Pairing.Confirmation.self, from: frame.payload)
+            // Someone else may have used or exhausted this code in the meantime.
+            guard current.code == pairingCode, current.accepts(confirmation) else {
+                wrongCodes += 1
+                if wrongCodes >= Self.maximumWrongCodes { pausePairing() }
+                DeskLinkLogger.shared.warning("Pairing refused: wrong code (\(wrongCodes) of \(Self.maximumWrongCodes)).\(pairingPaused ? " Pairing is paused until someone asks for a new code here." : "")")
+                refusePairing(peer, pairingPaused ? .paused : .wrongCode)
+                return
+            }
+            let result = try JSONEncoder.deskLink.encode(current.result(delivering: receiverSecret))
+            renewPairingCode()
+            DeskLinkLogger.shared.info("A new companion was paired; its code can't be used again.")
+            peer.sendAndFinish(kind: .pairingResult, payload: result)
+        } catch {
+            DeskLinkLogger.shared.warning("Pairing refused: invalid message.")
+            peer.cancel()
+        }
+    }
+
+    private func refusePairing(_ peer: PeerConnection, _ refusal: Pairing.Refusal) {
+        peer.sendAndFinish(kind: .pairingRefused, payload: Data(refusal.rawValue.utf8))
+    }
+
     private func authenticate(_ peer: PeerConnection, payload: Data) {
         guard let hello = try? JSONDecoder.deskLink.decode(HelloMessage.self, from: payload) else {
             DeskLinkLogger.shared.warning("Pairing refused: invalid first message.")
@@ -431,9 +527,11 @@ final class ReceiverController: ObservableObject {
             reject(peer, message: "The two Macs have incompatible versions of DeskLink. Update both.")
             return
         }
-        guard hello.pairingCode == pairingCode || hello.trustedSecret == receiverSecret else {
-            DeskLinkLogger.shared.warning("Pairing refused: wrong code.")
-            reject(peer, message: "Wrong pairing code.")
+        // Digests are compared in constant time.
+        guard let secret = hello.trustedSecret, !receiverSecret.isEmpty,
+              SHA256.hash(data: secret) == SHA256.hash(data: receiverSecret) else {
+            DeskLinkLogger.shared.warning("Connection refused: no valid key.")
+            reject(peer, message: "The main Mac no longer recognizes this one. Enter its current pairing code.")
             return
         }
 
@@ -524,6 +622,7 @@ final class ReceiverController: ObservableObject {
                                         displayID: CGDirectDisplayID) {
         DeskLinkLogger.shared.info("Pairing accepted for \(hello.deviceName).")
         authenticatedPeerID = peer.id
+        peer.trust()
         activeClientID = hello.clientID
         activeResumeToken = hello.clientID == nil ? nil : UUID().uuidString
         let confirmsDelivery = hello.videoReceipts == true
@@ -576,6 +675,8 @@ final class ReceiverController: ObservableObject {
         let wasAuthenticated = authenticatedPeerID == peer.id
         let intentional = intentionalDisconnects.remove(peer.id) != nil
         peers.removeValue(forKey: peer.id)
+        pairings.removeValue(forKey: peer.id)
+        pairingTries.remove(peer.id)
         if preparingPeerID == peer.id {
             preparingPeerID = nil
             virtualDisplayManager.destroy()

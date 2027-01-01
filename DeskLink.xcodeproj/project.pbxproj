@@ -23,6 +23,8 @@
         A10000000000000000000001 = {isa = PBXBuildFile; fileRef = A20000000000000000000001; };
         A10000000000000000000002 = {isa = PBXBuildFile; fileRef = A20000000000000000000002; };
         A10000000000000000000003 = {isa = PBXBuildFile; fileRef = A20000000000000000000003; };
+        A10000000000000000000014 = {isa = PBXBuildFile; fileRef = A20000000000000000000014; };
+        A10000000000000000000013 = {isa = PBXBuildFile; fileRef = A20000000000000000000013; };
         A10000000000000000000004 = {isa = PBXBuildFile; fileRef = A20000000000000000000004; };
         A10000000000000000000005 = {isa = PBXBuildFile; fileRef = A20000000000000000000005; };
         A10000000000000000000006 = {isa = PBXBuildFile; fileRef = A20000000000000000000006; };
@@ -83,6 +85,8 @@
         A20000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support/PairingStore.swift; sourceTree = "<group>"; };
         A20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support/SessionPower.swift; sourceTree = "<group>"; };
         A20000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Networking/WakeOnLAN.swift; sourceTree = "<group>"; };
+        A20000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Networking/Pairing.swift; sourceTree = "<group>"; };
+        A20000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Networking/CPace.swift; sourceTree = "<group>"; };
         A20000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Input/PointerBounds.swift; sourceTree = "<group>"; };
         A20000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/DeskLinkMenu.swift; sourceTree = "<group>"; };
         A20000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Resources/DeskLink.icns; sourceTree = "<group>"; };
@@ -158,6 +162,8 @@
                 A20000000000000000000001,
                 A20000000000000000000002,
                 A20000000000000000000003,
+                A20000000000000000000014,
+                A20000000000000000000013,
                 A20000000000000000000004,
                 A20000000000000000000005,
                 A20000000000000000000006,
@@ -354,6 +360,8 @@
                 A10000000000000000000001,
                 A10000000000000000000002,
                 A10000000000000000000003,
+                A10000000000000000000014,
+                A10000000000000000000013,
                 A10000000000000000000004,
                 A10000000000000000000005,
                 A10000000000000000000007,
@@ -541,7 +549,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DeskLink/DeskLink.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 42;
+				CURRENT_PROJECT_VERSION = 43;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -552,7 +560,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 0.7.0;
+				MARKETING_VERSION = 0.8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.desklink.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -567,7 +575,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DeskLink/DeskLink.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 42;
+				CURRENT_PROJECT_VERSION = 43;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -578,7 +586,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 0.7.0;
+				MARKETING_VERSION = 0.8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.desklink.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

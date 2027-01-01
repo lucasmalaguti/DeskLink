@@ -107,6 +107,7 @@ private final class Pattern: NSView {
         self.listener = listener
         listener.newConnectionHandler = { connection in
             let peer = PeerConnection(acceptedConnection: connection, queue: .main)
+            peer.trust() // As after authentication.
             mainMac = peer
             peer.onStateChange = { [weak peer] state in
                 guard case .ready = state, let peer else { return }

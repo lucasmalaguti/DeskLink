@@ -24,7 +24,7 @@ One app runs on both Macs, in one of two roles (`MacRole`):
 - Each message is a four-byte big-endian length, a one-byte type (`WireKind`), and its content, up to 16 MiB. Input, video, audio, and control share one connection.
 - The protocol version is **6**. Optional fields in `hello` and its acknowledgement announce newer features. Older versions close the connection on an unknown message type, so send new types only when both sides announced them.
 - A ping every 2 s; more than 8 s of silence ends the connection. The companion gives the keyboard back at once and tries again. The main Mac keeps the display for 30 s, so windows stay where they were.
-- Pairing and its limits are in [SECURITY.md](../SECURITY.md).
+- Pairing is in `Networking/Pairing.swift` (messages) and `Networking/CPace.swift` (mathematics). What it protects, and its limits, are in [SECURITY.md](../SECURITY.md).
 
 `PeerConnection` sends everything through one queue. Each message has an order: drags may be merged with the one still waiting; receipts, pings, and audio may pass a waiting drag; camera frames go only when nothing else waits; keys and buttons never change places.
 

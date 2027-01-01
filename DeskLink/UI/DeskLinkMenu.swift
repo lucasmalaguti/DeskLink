@@ -105,7 +105,11 @@ struct DeskLinkMenu: View {
             Button("Find Pointer") { receiver.recoverCursor() }
         case .listening:
             Text("Waiting for the companion")
-            Button("Copy Pairing Code: \(receiver.pairingCode)") { ReceiverView.copy(receiver.pairingCode) }
+            if receiver.pairingPaused {
+                Button("New Pairing Code") { receiver.renewPairingCode() }
+            } else {
+                Button("Copy Pairing Code: \(receiver.pairingCode)") { ReceiverView.copy(receiver.pairingCode) }
+            }
             Button("Turn Off") { receiver.stop() }
         case .starting:
             Text("Waiting for the network…")

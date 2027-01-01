@@ -66,17 +66,25 @@ struct ReceiverView: View {
         if controller.status == .listening {
             Section {
                 HStack {
-                    Text(controller.pairingCode)
-                        .font(.system(size: 34, weight: .semibold, design: .monospaced))
-                        .textSelection(.enabled)
-                        .accessibilityLabel("Pairing code \(controller.pairingCode)")
-                    Spacer()
-                    Button("Copy") { Self.copy(controller.pairingCode) }
+                    if controller.pairingPaused {
+                        Text("Paused after \(ReceiverController.maximumWrongCodes) wrong codes")
+                        Spacer()
+                        Button("New Code") { controller.renewPairingCode() }
+                    } else {
+                        Text(controller.pairingCode)
+                            .font(.system(size: 34, weight: .semibold, design: .monospaced))
+                            .textSelection(.enabled)
+                            .accessibilityLabel("Pairing code \(controller.pairingCode)")
+                        Spacer()
+                        Button("Copy") { Self.copy(controller.pairingCode) }
+                    }
                 }
             } header: {
                 Text("Pairing code")
             } footer: {
-                Note("On the companion Mac, open DeskLink, choose this Mac, and enter the code. It's needed only the first time, and changes every time DeskLink is turned on.")
+                Note(controller.pairingPaused
+                     ? "If it wasn't you, someone on your network may be trying to guess the code. Paired companions still connect."
+                     : "On the companion Mac, open DeskLink, choose this Mac, and enter the code. Each companion needs it only once, and the code changes after each use.")
             }
         }
         Section {

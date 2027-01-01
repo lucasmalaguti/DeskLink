@@ -150,7 +150,7 @@ final class AppModel: ObservableObject {
             return
         }
         DeskLinkLogger.shared.info("Turning on automatically at launch.")
-        receiver.start()
+        receiver.start(automatically: true)
         if receiver.status == .error { showMainWindow() }
     }
 

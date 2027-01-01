@@ -27,6 +27,9 @@ enum NetworkSupport {
             sec_protocol_options_set_min_tls_protocol_version(options, .TLSv12)
             sec_protocol_options_set_max_tls_protocol_version(options, .TLSv12)
             sec_protocol_options_append_tls_ciphersuite(options, tls_ciphersuite_t(rawValue: UInt16(TLS_PSK_WITH_AES_128_GCM_SHA256))!)
+            // Every connection proves its own key: nothing carries over from a pairing, whose key is public.
+            sec_protocol_options_set_tls_resumption_enabled(options, false)
+            sec_protocol_options_set_tls_tickets_enabled(options, false)
             for (identity, key) in keys {
                 let identityData = Data(identity.utf8).withUnsafeBytes { DispatchData(bytes: $0) }
                 let keyData = key.withUnsafeBytes { DispatchData(bytes: $0) }

@@ -34,6 +34,8 @@ final class PeerConnection {
     private var lastReceived = ProcessInfo.processInfo.systemUptime
     private var cancelled = false
 
+    /// Enough for every message before authentication.
+    static let maximumUntrustedFrameSize = 16 * 1_024
     private static let minimumDragSendIntervalNanoseconds: UInt64 = 8_333_333
     private static let dragEventTypes: Set<CGEventType> = [
         .leftMouseDragged,
@@ -94,8 +96,10 @@ final class PeerConnection {
         }
     }
 
-    init(endpoint: NWEndpoint, parameters: NWParameters = NetworkSupport.tcpParameters(), callbackQueue: DispatchQueue? = nil) {
+    init(endpoint: NWEndpoint, parameters: NWParameters = NetworkSupport.tcpParameters(), callbackQueue: DispatchQueue? = nil,
+         isTrusted: Bool = true) {
         self.endpoint = endpoint
+        if !isTrusted { decoder.maximumFrameSize = Self.maximumUntrustedFrameSize }
         requiredInterface = parameters.requiredInterface
         connection = NWConnection(to: endpoint, using: parameters)
         queue = callbackQueue ?? DispatchQueue(
@@ -108,11 +112,15 @@ final class PeerConnection {
         endpoint = acceptedConnection.endpoint
         requiredInterface = nil
         connection = acceptedConnection
+        decoder.maximumFrameSize = Self.maximumUntrustedFrameSize
         self.queue = queue ?? DispatchQueue(
             label: "com.desklink.peer.\(id.uuidString)",
             qos: .userInteractive, autoreleaseFrequency: .workItem
         )
     }
+
+    /// Call on the callback queue, once the other Mac has proven that it has the key.
+    func trust() { decoder.maximumFrameSize = AppConstants.maximumFrameSize }
 
     func start() {
         connection.stateUpdateHandler = { [weak self] state in

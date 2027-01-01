@@ -29,12 +29,17 @@ enum WireKind: UInt8 {
     case cameraStatus = 24
     case cameraFrame = 25
     case cameraReceived = 26
+    // The first connection, before there is a key. See Pairing.
+    case pairingStart = 27
+    case pairingReply = 28
+    case pairingConfirmation = 29
+    case pairingResult = 30
+    case pairingRefused = 31
 }
 
 struct HelloMessage: Codable {
     let protocolVersion: Int
     let deviceName: String
-    let pairingCode: String
     let displayRequest: DisplayRequest
     var trustedSecret: Data? = nil
     var clientID: String? = nil
@@ -238,6 +243,8 @@ enum WireProtocolError: LocalizedError {
 
 final class FrameDecoder {
     private var buffer = Data()
+    /// Lower until the other Mac has proven who it is.
+    var maximumFrameSize = AppConstants.maximumFrameSize
 
     var bufferedByteCount: Int { buffer.count }
 
@@ -264,7 +271,7 @@ final class FrameDecoder {
                 (partial << 8) | UInt32(byte)
             })
 
-            guard length > 0, length <= AppConstants.maximumFrameSize else {
+            guard length > 0, length <= maximumFrameSize else {
                 reset()
                 throw WireProtocolError.frameTooLarge(length)
             }
