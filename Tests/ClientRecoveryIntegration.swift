@@ -269,7 +269,9 @@ final class DeskLinkLogger {
         }
         // `port` is set before the socket accepts anything; wait for the actual state.
         var listening = false
-        listener.stateUpdateHandler = { if case .ready = $0 { listening = true } }
+        listener.stateUpdateHandler = { state in
+            if case .ready = state { listening = true } else { print("TEST: listener on \(AppConstants.defaultPort): \(state)") }
+        }
         listener.start(queue: .main)
         await until("Isolated TLS listener is ready") { listening }
         client = ClientController(wakeWindow: 3, wakeInterval: 0.4, sleepGrace: 1, videoNoticeDelay: 0.6)
@@ -1118,7 +1120,8 @@ final class DeskLinkLogger {
 }
 
 enum AppConstants {
-    static let defaultPort = NWEndpoint.Port(rawValue: UInt16.random(in: 50_000...60_000))!
+    /// Below the ports which macOS gives to outgoing connections, and another one in each process.
+    static let defaultPort = NWEndpoint.Port(rawValue: UInt16(20_000 + getpid() % 25_000))!
     static let maximumFrameSize = 16 * 1_024 * 1_024
     static let protocolVersion = 7
     static let bonjourType = "_desklink-recovery-test._tcp"

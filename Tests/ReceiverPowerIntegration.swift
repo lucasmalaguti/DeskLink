@@ -6,7 +6,8 @@ import Network
 // Production ReceiverController + PeerConnection + TLS/framing, with inert OS
 // boundaries. Never captures screens, creates displays, posts HID or changes power.
 enum AppConstants {
-    static let defaultPort = NWEndpoint.Port(rawValue: UInt16.random(in: 50_000...60_000))!
+    /// Below the ports which macOS gives to outgoing connections, and another one in each process.
+    static let defaultPort = NWEndpoint.Port(rawValue: UInt16(20_000 + getpid() % 25_000))!
     static let protocolVersion = 7
     static let bonjourType = "_desklinktest._tcp"
     static let maximumFrameSize = 16 * 1_024 * 1_024
