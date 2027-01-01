@@ -1,0 +1,11 @@
+// DeskLink builds without an Apple account, signed to run on this Mac only.
+//
+// macOS ties permissions to the signature, so each of these builds asks for them again.
+// To keep them between builds, create Config/Local.xcconfig (ignored by Git) with:
+//
+//   DEVELOPMENT_TEAM = YOURTEAMID
+//   CODE_SIGN_IDENTITY = Apple Development
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+
+#include? "Local.xcconfig"

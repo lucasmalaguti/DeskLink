@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>DeskLinkMicrophone</string>
+  <key>CFBundleIdentifier</key><string>com.desklink.microphone.driver</string>
+  <key>CFBundleName</key><string>DeskLink Microphone</string>
+  <key>CFBundlePackageType</key><string>BNDL</string>
+  <key>CFBundleShortVersionString</key><string>1.0.2</string>
+  <key>CFBundleVersion</key><string>3</string>
+  <key>CFPlugInFactories</key><dict>
+    <key>A1E7E7BD-AFDC-40D0-A606-B683F3B76D49</key><string>DeskLinkMicrophone_Create</string>
+  </dict>
+  <key>CFPlugInTypes</key><dict><key>443ABAB8-E7B3-491A-B985-BEB9187030DB</key><array>
+    <string>A1E7E7BD-AFDC-40D0-A606-B683F3B76D49</string>
+  </array></dict>
+</dict></plist>

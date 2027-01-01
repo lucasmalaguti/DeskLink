@@ -1,0 +1,14 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org). Both Macs need the same one.
+
+## 0.7.0 — 2027-01-01
+
+First public version.
+
+- Extra display at up to 120 frames per second and full resolution, with the companion's keyboard and trackpad.
+- Optional microphone and camera from the companion.
+- Wakes the main Mac from sleep.
+- Continues over Wi‑Fi when the cable is unplugged, and returns to it by itself.
+- Reconnects after sleep or a network failure, and reopens on the main Mac after a crash.
+- Welcome screen, menu bar mode, and global shortcuts.

@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in DeskLink doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DeskLink version
+      description: At the bottom of Settings, in the DeskLink window
+      placeholder: "0.7.0 (42)"
+    validations:
+      required: true
+  - type: input
+    id: main
+    attributes:
+      label: Main Mac
+      placeholder: Mac mini (M4), macOS 27.3
+    validations:
+      required: true
+  - type: input
+    id: companion
+    attributes:
+      label: Companion
+      placeholder: MacBook Air (M1), macOS 27.3
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How are they connected?
+      options:
+        - Thunderbolt cable
+        - Ethernet
+        - Wi‑Fi
+        - Without a router
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The lines around the time of the problem, from both Macs (Settings → Show Logs in Finder). Remove computer names and addresses you'd rather not share.
+      render: text

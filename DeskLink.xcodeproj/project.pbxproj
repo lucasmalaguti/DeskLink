@@ -1,0 +1,614 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+        A1000000000000000000000E = {isa = PBXBuildFile; fileRef = A2000000000000000000000E; };
+        A1000000000000000000000F = {isa = PBXBuildFile; fileRef = A2000000000000000000000F; };
+        A10000000000000000000010 = {isa = PBXBuildFile; fileRef = A20000000000000000000010; };
+        A10000000000000000000011 = {isa = PBXBuildFile; fileRef = A20000000000000000000011; };
+        A10000000000000000000012 = {isa = PBXBuildFile; fileRef = A20000000000000000000012; };
+        A1000000000000000000000D = {isa = PBXBuildFile; fileRef = A2000000000000000000000D; };
+        A1000000000000000000000B = {isa = PBXBuildFile; fileRef = A2000000000000000000000B; };
+        A100000000000000000000E2 = {isa = PBXBuildFile; fileRef = A200000000000000000000E2; };
+        A100000000000000000000E1 = {isa = PBXBuildFile; fileRef = A200000000000000000000E1; };
+        A1000000000000000000000A = {isa = PBXBuildFile; fileRef = A2000000000000000000000A; };
+        A10000000000000000000009 = {isa = PBXBuildFile; fileRef = A20000000000000000000009; };
+        A10000000000000000000008 = {isa = PBXBuildFile; fileRef = A20000000000000000000008; };
+        A10000000000000000000007 = {isa = PBXBuildFile; fileRef = A20000000000000000000007; };
+        A10000000000000000000001 = {isa = PBXBuildFile; fileRef = A20000000000000000000001; };
+        A10000000000000000000002 = {isa = PBXBuildFile; fileRef = A20000000000000000000002; };
+        A10000000000000000000003 = {isa = PBXBuildFile; fileRef = A20000000000000000000003; };
+        A10000000000000000000004 = {isa = PBXBuildFile; fileRef = A20000000000000000000004; };
+        A10000000000000000000005 = {isa = PBXBuildFile; fileRef = A20000000000000000000005; };
+        A10000000000000000000006 = {isa = PBXBuildFile; fileRef = A20000000000000000000006; };
+		100000000000000000000001 /* DeskLinkApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000001 /* DeskLinkApp.swift */; };
+		100000000000000000000002 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002 /* AppModel.swift */; };
+		100000000000000000000003 /* ClientController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* ClientController.swift */; };
+		100000000000000000000004 /* ReceiverController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000004 /* ReceiverController.swift */; };
+		1000000000000000000000E1 /* LocalPointer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000E1 /* LocalPointer.swift */; };
+		100000000000000000000005 /* EventCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000005 /* EventCapture.swift */; };
+		100000000000000000000006 /* EventInjector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000006 /* EventInjector.swift */; };
+		100000000000000000000007 /* NetworkSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000007 /* NetworkSupport.swift */; };
+		100000000000000000000008 /* PeerConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000008 /* PeerConnection.swift */; };
+		100000000000000000000009 /* ReceiverDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000009 /* ReceiverDiscovery.swift */; };
+		10000000000000000000000A /* WireProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000A /* WireProtocol.swift */; };
+		10000000000000000000000B /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* AppConstants.swift */; };
+		10000000000000000000000C /* PermissionCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* PermissionCenter.swift */; };
+		1000000000000000000000E2 /* AppRelocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000E2 /* AppRelocation.swift */; };
+		1000000000000000000000E4 /* LoginItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000E4 /* LoginItem.swift */; };
+		1000000000000000000000E8 /* FailureGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000E8 /* FailureGuard.swift */; };
+		1000000000000000000000E9 /* CameraMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000E9 /* CameraMessages.swift */; };
+		1000000000000000000000EA /* CameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000EA /* CameraCapture.swift */; };
+		1000000000000000000000EB /* CameraReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000EB /* CameraReceiver.swift */; };
+		1000000000000000000000EC /* CameraDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000EC /* CameraDecoder.swift */; };
+		1000000000000000000000ED /* VirtualCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000ED /* VirtualCamera.swift */; };
+		10000000000000000000000D /* ClientView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000D /* ClientView.swift */; };
+		10000000000000000000000E /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000E /* ContentView.swift */; };
+		10000000000000000000000F /* PermissionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000F /* PermissionView.swift */; };
+		100000000000000000000010 /* ReceiverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* ReceiverView.swift */; };
+		1000000000000000000000E3 /* WakePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000E3 /* WakePanel.swift */; };
+		100000000000000000000011 /* DeskLinkLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000014 /* DeskLinkLogger.swift */; };
+		100000000000000000000012 /* EventCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000015 /* EventCounter.swift */; };
+		100000000000000000000013 /* VideoModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000016 /* VideoModels.swift */; };
+		100000000000000000000014 /* VirtualDisplayManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000017 /* VirtualDisplayManager.swift */; };
+		100000000000000000000015 /* VideoEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000018 /* VideoEncoder.swift */; };
+		100000000000000000000016 /* VideoStreamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000019 /* VideoStreamer.swift */; };
+		1000000000000000000000E5 /* ClientPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000E5 /* ClientPanel.swift */; };
+		1000000000000000000000E6 /* VideoHalves.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000E6 /* VideoHalves.swift */; };
+		1000000000000000000000E7 /* VideoJoiner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000E7 /* VideoJoiner.swift */; };
+		100000000000000000000017 /* VideoDisplayController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001A /* VideoDisplayController.swift */; };
+		100000000000000000000018 /* VirtualDisplayBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001B /* VirtualDisplayBridge.m */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A200000000000000000000F1 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Signing.xcconfig; sourceTree = "<group>"; };
+        A2000000000000000000000E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio/MicrophonePacket.swift; sourceTree = "<group>"; };
+        A2000000000000000000000F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio/MicrophoneCapture.swift; sourceTree = "<group>"; };
+        A20000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio/MicrophoneReceiver.swift; sourceTree = "<group>"; };
+        A20000000000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio/MicrophoneInstaller.swift; sourceTree = "<group>"; };
+        A20000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Networking/ConnectionRecovery.swift; sourceTree = "<group>"; };
+        A2000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support/SessionResources.swift; sourceTree = "<group>"; };
+        A2000000000000000000000B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support/MacRole.swift; sourceTree = "<group>"; };
+        A200000000000000000000E2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/SettingsPage.swift; sourceTree = "<group>"; };
+        A200000000000000000000E1 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/WelcomeView.swift; sourceTree = "<group>"; };
+        A2000000000000000000000A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Input/RemoteScrollEvent.swift; sourceTree = "<group>"; };
+        A20000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support/SessionShortcut.swift; sourceTree = "<group>"; };
+        A20000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support/RemoteWakeIntent.swift; sourceTree = "<group>"; };
+        A20000000000000000000007 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support/ClientPreferences.swift; sourceTree = "<group>"; };
+        A20000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support/PairingStore.swift; sourceTree = "<group>"; };
+        A20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support/SessionPower.swift; sourceTree = "<group>"; };
+        A20000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Networking/WakeOnLAN.swift; sourceTree = "<group>"; };
+        A20000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Input/PointerBounds.swift; sourceTree = "<group>"; };
+        A20000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/DeskLinkMenu.swift; sourceTree = "<group>"; };
+        A20000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Resources/DeskLink.icns; sourceTree = "<group>"; };
+		200000000000000000000001 /* DeskLinkApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskLinkApp.swift; sourceTree = "<group>"; };
+		200000000000000000000002 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		200000000000000000000003 /* ClientController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientController.swift; sourceTree = "<group>"; };
+		200000000000000000000004 /* ReceiverController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiverController.swift; sourceTree = "<group>"; };
+		2000000000000000000000E1 /* LocalPointer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalPointer.swift; sourceTree = "<group>"; };
+		200000000000000000000005 /* EventCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventCapture.swift; sourceTree = "<group>"; };
+		200000000000000000000006 /* EventInjector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventInjector.swift; sourceTree = "<group>"; };
+		200000000000000000000007 /* NetworkSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkSupport.swift; sourceTree = "<group>"; };
+		200000000000000000000008 /* PeerConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerConnection.swift; sourceTree = "<group>"; };
+		200000000000000000000009 /* ReceiverDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiverDiscovery.swift; sourceTree = "<group>"; };
+		20000000000000000000000A /* WireProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WireProtocol.swift; sourceTree = "<group>"; };
+		20000000000000000000000B /* AppConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConstants.swift; sourceTree = "<group>"; };
+		20000000000000000000000C /* PermissionCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionCenter.swift; sourceTree = "<group>"; };
+		2000000000000000000000E2 /* AppRelocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRelocation.swift; sourceTree = "<group>"; };
+		2000000000000000000000E4 /* LoginItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItem.swift; sourceTree = "<group>"; };
+		2000000000000000000000E8 /* FailureGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FailureGuard.swift; sourceTree = "<group>"; };
+		2000000000000000000000E9 /* CameraMessages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CameraMessages.swift; path = ../Camera/CameraMessages.swift; sourceTree = "<group>"; };
+		2000000000000000000000EA /* CameraCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CameraCapture.swift; path = ../Camera/CameraCapture.swift; sourceTree = "<group>"; };
+		2000000000000000000000EB /* CameraReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CameraReceiver.swift; path = ../Camera/CameraReceiver.swift; sourceTree = "<group>"; };
+		2000000000000000000000EC /* CameraDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CameraDecoder.swift; path = ../Camera/CameraDecoder.swift; sourceTree = "<group>"; };
+		2000000000000000000000ED /* VirtualCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VirtualCamera.swift; path = ../Camera/VirtualCamera.swift; sourceTree = "<group>"; };
+		20000000000000000000000D /* ClientView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientView.swift; sourceTree = "<group>"; };
+		20000000000000000000000E /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		20000000000000000000000F /* PermissionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionView.swift; sourceTree = "<group>"; };
+		200000000000000000000010 /* ReceiverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiverView.swift; sourceTree = "<group>"; };
+		2000000000000000000000E3 /* WakePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakePanel.swift; sourceTree = "<group>"; };
+		200000000000000000000011 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		200000000000000000000012 /* DeskLink.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeskLink.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		200000000000000000000013 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		200000000000000000000014 /* DeskLinkLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskLinkLogger.swift; sourceTree = "<group>"; };
+		200000000000000000000015 /* EventCounter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventCounter.swift; sourceTree = "<group>"; };
+		200000000000000000000016 /* VideoModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoModels.swift; sourceTree = "<group>"; };
+		200000000000000000000017 /* VirtualDisplayManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualDisplayManager.swift; sourceTree = "<group>"; };
+		200000000000000000000018 /* VideoEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoEncoder.swift; sourceTree = "<group>"; };
+		200000000000000000000019 /* VideoStreamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoStreamer.swift; sourceTree = "<group>"; };
+		2000000000000000000000E5 /* ClientPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientPanel.swift; sourceTree = "<group>"; };
+		2000000000000000000000E6 /* VideoHalves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoHalves.swift; sourceTree = "<group>"; };
+		2000000000000000000000E7 /* VideoJoiner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoJoiner.swift; sourceTree = "<group>"; };
+		20000000000000000000001A /* VideoDisplayController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoDisplayController.swift; sourceTree = "<group>"; };
+		20000000000000000000001B /* VirtualDisplayBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VirtualDisplayBridge.m; sourceTree = "<group>"; };
+		20000000000000000000001C /* VirtualDisplayBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VirtualDisplayBridge.h; sourceTree = "<group>"; };
+		20000000000000000000001D /* DeskLink-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "DeskLink-Bridging-Header.h"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		300000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		400000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				400000000000000000000002 /* DeskLink */,
+				200000000000000000000013 /* README.md */,
+				A200000000000000000000F1 /* Signing.xcconfig */,
+				400000000000000000000009 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		400000000000000000000002 /* DeskLink */ = {
+			isa = PBXGroup;
+			children = (
+				400000000000000000000003 /* App */,
+                A20000000000000000000001,
+                A20000000000000000000002,
+                A20000000000000000000003,
+                A20000000000000000000004,
+                A20000000000000000000005,
+                A20000000000000000000006,
+                A20000000000000000000007,
+                A20000000000000000000008,
+                A20000000000000000000009,
+                A2000000000000000000000A,
+                A2000000000000000000000B,
+                A200000000000000000000E2,
+                A200000000000000000000E1,
+                A2000000000000000000000D,
+                A2000000000000000000000E,
+                A2000000000000000000000F,
+                A20000000000000000000010,
+                A20000000000000000000011,
+                A20000000000000000000012,
+				400000000000000000000004 /* Controllers */,
+				400000000000000000000005 /* Input */,
+				400000000000000000000006 /* Networking */,
+				400000000000000000000007 /* Support */,
+				400000000000000000000008 /* UI */,
+				40000000000000000000000A /* Video */,
+				20000000000000000000001D /* DeskLink-Bridging-Header.h */,
+				200000000000000000000011 /* Info.plist */,
+			);
+			path = DeskLink;
+			sourceTree = "<group>";
+		};
+		400000000000000000000003 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000001 /* DeskLinkApp.swift */,
+				200000000000000000000002 /* AppModel.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		400000000000000000000004 /* Controllers */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000003 /* ClientController.swift */,
+				200000000000000000000004 /* ReceiverController.swift */,
+			);
+			path = Controllers;
+			sourceTree = "<group>";
+		};
+		400000000000000000000005 /* Input */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000005 /* EventCapture.swift */,
+				2000000000000000000000E1 /* LocalPointer.swift */,
+				200000000000000000000006 /* EventInjector.swift */,
+			);
+			path = Input;
+			sourceTree = "<group>";
+		};
+		400000000000000000000006 /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000007 /* NetworkSupport.swift */,
+				200000000000000000000008 /* PeerConnection.swift */,
+				200000000000000000000009 /* ReceiverDiscovery.swift */,
+				20000000000000000000000A /* WireProtocol.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+		400000000000000000000007 /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				20000000000000000000000B /* AppConstants.swift */,
+				20000000000000000000000C /* PermissionCenter.swift */,
+				2000000000000000000000E2 /* AppRelocation.swift */,
+				2000000000000000000000E4 /* LoginItem.swift */,
+				2000000000000000000000E8 /* FailureGuard.swift */,
+				2000000000000000000000E9 /* CameraMessages.swift */,
+				2000000000000000000000EA /* CameraCapture.swift */,
+				2000000000000000000000EB /* CameraReceiver.swift */,
+				2000000000000000000000EC /* CameraDecoder.swift */,
+				2000000000000000000000ED /* VirtualCamera.swift */,
+				200000000000000000000014 /* DeskLinkLogger.swift */,
+				200000000000000000000015 /* EventCounter.swift */,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		400000000000000000000008 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				20000000000000000000000D /* ClientView.swift */,
+				20000000000000000000000E /* ContentView.swift */,
+				20000000000000000000000F /* PermissionView.swift */,
+				200000000000000000000010 /* ReceiverView.swift */,
+				2000000000000000000000E3 /* WakePanel.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		400000000000000000000009 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000012 /* DeskLink.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		40000000000000000000000A /* Video */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000016 /* VideoModels.swift */,
+				200000000000000000000017 /* VirtualDisplayManager.swift */,
+				200000000000000000000018 /* VideoEncoder.swift */,
+				200000000000000000000019 /* VideoStreamer.swift */,
+				2000000000000000000000E5 /* ClientPanel.swift */,
+				2000000000000000000000E6 /* VideoHalves.swift */,
+				2000000000000000000000E7 /* VideoJoiner.swift */,
+				20000000000000000000001A /* VideoDisplayController.swift */,
+				20000000000000000000001B /* VirtualDisplayBridge.m */,
+				20000000000000000000001C /* VirtualDisplayBridge.h */,
+			);
+			path = Video;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		500000000000000000000001 /* DeskLink */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 600000000000000000000002 /* Build configuration list for PBXNativeTarget "DeskLink" */;
+			buildPhases = (
+				700000000000000000000001 /* Sources */,
+				300000000000000000000001 /* Frameworks */,
+				700000000000000000000002 /* Resources */,
+                A70000000000000000000001 /* Build microphone installer, never install */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DeskLink;
+			productName = DeskLink;
+			productReference = 200000000000000000000012 /* DeskLink.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		800000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2640;
+				LastUpgradeCheck = 2640;
+				TargetAttributes = {
+					500000000000000000000001 = {
+						CreatedOnToolsVersion = 26.4;
+					};
+				};
+			};
+			buildConfigurationList = 600000000000000000000001 /* Build configuration list for PBXProject "DeskLink" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 400000000000000000000001;
+			productRefGroup = 400000000000000000000009 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				500000000000000000000001 /* DeskLink */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		700000000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+                A10000000000000000000006,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		700000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+                A10000000000000000000001,
+                A10000000000000000000002,
+                A10000000000000000000003,
+                A10000000000000000000004,
+                A10000000000000000000005,
+                A10000000000000000000007,
+                A10000000000000000000008,
+                A10000000000000000000009,
+                A1000000000000000000000A,
+                A1000000000000000000000B,
+                A100000000000000000000E2,
+                A100000000000000000000E1,
+                A1000000000000000000000D,
+                A1000000000000000000000E,
+                A1000000000000000000000F,
+                A10000000000000000000010,
+                A10000000000000000000011,
+                A10000000000000000000012,
+				100000000000000000000001 /* DeskLinkApp.swift in Sources */,
+				100000000000000000000002 /* AppModel.swift in Sources */,
+				100000000000000000000003 /* ClientController.swift in Sources */,
+				100000000000000000000004 /* ReceiverController.swift in Sources */,
+				100000000000000000000005 /* EventCapture.swift in Sources */,
+				1000000000000000000000E1 /* LocalPointer.swift in Sources */,
+				100000000000000000000006 /* EventInjector.swift in Sources */,
+				100000000000000000000007 /* NetworkSupport.swift in Sources */,
+				100000000000000000000008 /* PeerConnection.swift in Sources */,
+				100000000000000000000009 /* ReceiverDiscovery.swift in Sources */,
+				10000000000000000000000A /* WireProtocol.swift in Sources */,
+				10000000000000000000000B /* AppConstants.swift in Sources */,
+				10000000000000000000000C /* PermissionCenter.swift in Sources */,
+				1000000000000000000000E2 /* AppRelocation.swift in Sources */,
+				1000000000000000000000E4 /* LoginItem.swift in Sources */,
+				1000000000000000000000E8 /* FailureGuard.swift in Sources */,
+				1000000000000000000000E9 /* CameraMessages.swift in Sources */,
+				1000000000000000000000EA /* CameraCapture.swift in Sources */,
+				1000000000000000000000EB /* CameraReceiver.swift in Sources */,
+				1000000000000000000000EC /* CameraDecoder.swift in Sources */,
+				1000000000000000000000ED /* VirtualCamera.swift in Sources */,
+				10000000000000000000000D /* ClientView.swift in Sources */,
+				10000000000000000000000E /* ContentView.swift in Sources */,
+				10000000000000000000000F /* PermissionView.swift in Sources */,
+				100000000000000000000010 /* ReceiverView.swift in Sources */,
+				1000000000000000000000E3 /* WakePanel.swift in Sources */,
+				100000000000000000000011 /* DeskLinkLogger.swift in Sources */,
+				100000000000000000000012 /* EventCounter.swift in Sources */,
+				100000000000000000000013 /* VideoModels.swift in Sources */,
+				100000000000000000000014 /* VirtualDisplayManager.swift in Sources */,
+				100000000000000000000015 /* VideoEncoder.swift in Sources */,
+				100000000000000000000016 /* VideoStreamer.swift in Sources */,
+				1000000000000000000000E5 /* ClientPanel.swift in Sources */,
+				1000000000000000000000E6 /* VideoHalves.swift in Sources */,
+				1000000000000000000000E7 /* VideoJoiner.swift in Sources */,
+				100000000000000000000017 /* VideoDisplayController.swift in Sources */,
+				100000000000000000000018 /* VirtualDisplayBridge.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+        A70000000000000000000001 = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ();
+            outputPaths = ();
+            name = "Build microphone installer, never install";
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/zsh;
+            shellScript = "/bin/zsh \"${SRCROOT}/AudioDriver/build.sh\"";
+        };
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		900000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		900000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		900000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A200000000000000000000F1 /* Signing.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = DeskLink/DeskLink.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 42;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DeskLink/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 0.7.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.desklink.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "DeskLink/DeskLink-Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		900000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A200000000000000000000F1 /* Signing.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = DeskLink/DeskLink.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 42;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DeskLink/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 0.7.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.desklink.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "DeskLink/DeskLink-Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		600000000000000000000001 /* Build configuration list for PBXProject "DeskLink" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				900000000000000000000001 /* Debug */,
+				900000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		600000000000000000000002 /* Build configuration list for PBXNativeTarget "DeskLink" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				900000000000000000000003 /* Debug */,
+				900000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 800000000000000000000001 /* Project object */;
+}

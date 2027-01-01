@@ -1,0 +1,46 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the package
+        run: zsh Tools/package.sh "$RUNNER_TEMP/package"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: DeskLink
+          path: ${{ runner.temp }}/package
+          retention-days: 14
+
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Only suites which need no display, camera, or real sleep.
+      - run: zsh Tests/run.sh
+      - run: zsh Tests/run-display-bridge.sh
+        if: success() || failure()
+      - run: zsh Tests/run-audio-recovery.sh
+        if: success() || failure()
+      - run: zsh Tests/run-microphone-driver.sh
+        if: success() || failure()
+      - run: zsh Tests/run-receiver-power-integration.sh
+        if: success() || failure()
+      - run: zsh Tests/run-client-recovery.sh
+        if: success() || failure()
