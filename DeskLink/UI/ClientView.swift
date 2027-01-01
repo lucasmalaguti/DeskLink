@@ -170,7 +170,8 @@ struct ClientView: View {
                                   request: permissions.requestInputMonitoring, openSettings: permissions.openInputMonitoringSettings)
                 }
                 if !permissions.accessibilityGranted {
-                    PermissionRow(title: "Accessibility", explanation: "So they don't also control this Mac during a session.",
+                    PermissionRow(title: PermissionCenter.accessibilityName,
+                                  explanation: "So they don't also control this Mac during a session." + PermissionCenter.accessibilityHint,
                                   request: permissions.requestAccessibility, openSettings: permissions.openAccessibilitySettings)
                 }
             }

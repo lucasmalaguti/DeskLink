@@ -113,6 +113,10 @@ check "$(security find-generic-password -s "$id.victim" >/dev/null 2>&1 && print
 check "$("$victim" start "$t/thief/DeskLink.app")$(grep -c ran "$t/thief/journal")" "not run0" "A program in the place of the new version is not run, even for a moment"
 check "$("$victim" start "$t/victim/DeskLink.app")$(grep -c ran "$t/victim/journal")" "started, finished true1" "and the genuine one is"
 check "$(grep ran "$t/victim/journal")" "ran, by itself true" "without the permissions of the app which started it"
+# A key saved by DeskLink with another certificate, such as one built from source.
+mkdir "$t/moved" "$t/moved/old"; touch "$t/moved/journal"; signer="$stranger" make "$t/moved/old" moved 1.0.0; make "$t/moved" moved 1.1.0
+"$t/moved/old/DeskLink.app/Contents/MacOS/test" save >/dev/null
+check "$("$t/moved/DeskLink.app/Contents/MacOS/test" own)" "readable false, saved true, readable true" "A key from a DeskLink with another certificate: once saved again, it asks no more"
 mkdir "$t/other"; make "$t/other" other 1.0.0 CFBundleIdentifier com.example.other; before="$(stat -f %i "$t/other/DeskLink.app")"
 "$victim" --desklink-update install <<< "{\"target\":\"$t/other/DeskLink.app\"}" >/dev/null && used=yes || used=no
 check "$used $(stat -f %i "$t/other/DeskLink.app")" "no $before" "The helper doesn't touch another app"

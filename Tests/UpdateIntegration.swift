@@ -47,6 +47,13 @@ enum TestApp {
         if arguments.count == 3, arguments[1] == "steal" { return steal(from: arguments[2]) }
         if arguments.count == 2, arguments[1] == "offer" { return offer() }
         if arguments.count == 2, arguments[1] == "save" { return print(PairingStore.save(key, account: "receiver")) }
+        if arguments.count == 2, arguments[1] == "own" {
+            // Never with a question: that is what "may ask" is for.
+            let before = PairingStore.allKeys(isMainMac: true) != nil, saved = PairingStore.save(key, account: "receiver")
+            let after = PairingStore.allKeys(isMainMac: true)?["receiver"] == key
+            PairingStore.remove("receiver")
+            return print("readable \(before), saved \(saved), readable \(after)")
+        }
         if arguments.count == 2, arguments[1] == "ran" { return note("ran, by itself \(responsible(for: getpid()) == getpid())") }
         if arguments.count == 3, arguments[1] == "start" { return start(arguments[2]) }
 

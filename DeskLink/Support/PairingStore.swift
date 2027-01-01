@@ -47,8 +47,11 @@ enum PairingStore {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service, kSecAttrAccount as String: account]
         let updated = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        if updated == errSecSuccess { return true }
-        guard updated == errSecItemNotFound else { return false }
+        if updated == errSecSuccess {
+            if silently({ find(account) }).1 == data { return true }
+            // Made by a DeskLink with another certificate, it stays closed to this one.
+            guard SecItemDelete(query as CFDictionary) == errSecSuccess else { return true }
+        } else if updated != errSecItemNotFound { return false }
         var item = query
         item[kSecValueData as String] = data
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly

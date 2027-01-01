@@ -10,7 +10,7 @@ enum EventCaptureError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .permissionMissing:
-            return "Allow Accessibility and Input Monitoring before connecting."
+            return "Allow the permissions shown in DeskLink before connecting."
         case .tapCreationFailed:
             return "macOS refused to share the keyboard and trackpad. Check the permissions and reopen DeskLink."
         case .relativePointerModeFailed(let error):

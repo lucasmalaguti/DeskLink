@@ -57,6 +57,8 @@ Versions installed by DeskLink itself don't need step 4 again. If you'd rather n
    | Input Monitoring | | ● |
    | Local Network, if asked | ● | ● |
 
+   In macOS 27.3 and later, Accessibility is called **System & App Protection Override**. When macOS asks, choose **Override System Protections**, because the companion's keyboard and trackpad work in every app.
+
 3. On the companion, pick your main Mac, type the six-digit code it shows, and choose **Connect**. Each companion needs a code only once.
 4. On the main Mac, arrange the new display in **System Settings → Displays**.
 

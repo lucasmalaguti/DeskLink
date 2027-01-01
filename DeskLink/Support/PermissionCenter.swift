@@ -8,6 +8,18 @@ final class PermissionCenter: ObservableObject {
     @Published private(set) var inputMonitoringGranted = false
     @Published private(set) var screenRecordingGranted = false
 
+    /// What macOS calls the permission to control this Mac.
+    static let accessibilityName: String = {
+        if #available(macOS 27.3, *) { return "System & App Protection Override" }
+        if #available(macOS 27, *) { return "Device Control and Data Access" }
+        return "Accessibility"
+    }()
+    /// Chosen apps are not enough: the keyboard and trackpad serve all of them.
+    static let accessibilityHint: String = {
+        if #available(macOS 27.3, *) { return " When macOS asks, choose Override System Protections." }
+        return ""
+    }()
+
     func refresh() {
         accessibilityGranted = AXIsProcessTrusted()
         inputMonitoringGranted = CGPreflightListenEventAccess()

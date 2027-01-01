@@ -51,7 +51,8 @@ struct ReceiverView: View {
         if !isAllowed {
             Section("Permissions needed") {
                 if !permissions.accessibilityGranted {
-                    PermissionRow(title: "Accessibility", explanation: "To use the companion's keyboard and trackpad.",
+                    PermissionRow(title: PermissionCenter.accessibilityName,
+                                  explanation: "To use the companion's keyboard and trackpad." + PermissionCenter.accessibilityHint,
                                   request: permissions.requestAccessibility, openSettings: permissions.openAccessibilitySettings)
                 }
                 if !permissions.screenRecordingGranted {
