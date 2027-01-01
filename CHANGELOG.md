@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Both Macs need the same one.
 
-## Unreleased
+## 0.8.1 — 2027-01-01
 
 - Permissions stay after an update. From 0.8.0, macOS asks for them one last time.
 

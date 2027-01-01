@@ -25,4 +25,4 @@ Please do not open a public issue. Use **Security → Report a vulnerability** o
 - **The main Mac can be kept busy.** Anyone on the network can enter wrong codes until pairing stops, which takes one click on the main Mac to undo, or hold its few places for new connections, ten seconds at a time.
 - **One key per main Mac.** All of its companions share it, so access is removed for all of them together.
 - **Local announcements.** While it is on, the main Mac announces its name, addresses, and an identifier on the local network with Bonjour.
-- **Packages are not notarized.** Compare the download with the SHA-256 published in each release. Versions after 0.8.0 carry the project's own certificate, which Apple doesn't vouch for: `codesign -d -r- /Applications/DeskLink.app` must show `certificate leaf = H"d95638e01a413cecd2fab6b61c2d9ee62ac534e0"`.
+- **Packages are not notarized.** Compare the download with the SHA-256 published in each release. From 0.8.1, they carry the project's own certificate, which Apple doesn't vouch for: `codesign -d -r- /Applications/DeskLink.app` must show `certificate leaf = H"d95638e01a413cecd2fab6b61c2d9ee62ac534e0"`.
